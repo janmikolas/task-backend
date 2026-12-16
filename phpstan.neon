@@ -1,0 +1,26 @@
+parameters:
+    level: max
+
+    paths:
+        - src
+        - tests
+
+    phpVersion: 80500
+
+    doctrine:
+        objectManagerLoader: tests/PhpStan/EntityManagerLoader.php
+
+    symfony:
+        containerXmlPath: var/cache/test/App_KernelTestDebugContainer.xml
+
+    checkMissingVarTagTypehint: true
+    checkExplicitMixed: true
+    checkFunctionNameCase: true
+    inferPrivatePropertyTypeFromConstructor: true
+    treatPhpDocTypesAsCertain: true
+    reportUnmatchedIgnoredErrors: true
+
+services:
+    -
+        class: App\Tests\PhpStan\Rules\RequirePhpDocRule
+        tags: [phpstan.rules.rule]

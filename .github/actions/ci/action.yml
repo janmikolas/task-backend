@@ -1,0 +1,48 @@
+name: Backend CI
+description: Run the Symfony tests, OpenAPI verification, and static checks.
+
+inputs:
+  project-directory:
+    description: Backend directory relative to the checkout.
+    default: '.'
+
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.5'
+        extensions: dom, intl, mbstring, pdo_pgsql, simplexml, sodium, xmlwriter
+        coverage: none
+    - name: Install dependencies
+      id: install
+      shell: bash
+      working-directory: ${{ inputs.project-directory }}
+      run: composer install --no-interaction --prefer-dist --no-progress
+    - name: Run PHPUnit
+      shell: bash
+      working-directory: ${{ inputs.project-directory }}
+      run: |
+        postgres=$(docker run --rm --detach --publish 127.0.0.1::5432 \
+          --env POSTGRES_DB=task_test --env POSTGRES_USER=task --env POSTGRES_PASSWORD=task \
+          postgres:17-alpine)
+        trap 'docker rm --force "$postgres" >/dev/null' EXIT
+        timeout 60s bash -s "$postgres" <<'BASH'
+        until docker exec "$1" pg_isready -h 127.0.0.1 -U task -d task_test; do
+          sleep 2
+        done
+        BASH
+        address=$(docker port "$postgres" 5432/tcp)
+        DATABASE_URL="postgresql://task:task@${address}/task_test?serverVersion=17&charset=utf8" composer phpunit
+    - name: Verify published OpenAPI specification
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      shell: bash
+      working-directory: ${{ inputs.project-directory }}
+      run: |
+        php bin/console nelmio:apidoc:dump --format=json > "$RUNNER_TEMP/task-openapi.json"
+        diff -u public/openapi.json "$RUNNER_TEMP/task-openapi.json"
+    - name: Run backend checks
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      shell: bash
+      working-directory: ${{ inputs.project-directory }}
+      run: composer check:static

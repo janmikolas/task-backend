@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+    <entity name="App\Task\Domain\Entity\Task" table="jm_task">
+        <unique-constraints>
+            <unique-constraint name="task_workspace_uuid_task_key_key" columns="workspace_uuid,task_key"/>
+            <unique-constraint name="jm_task_series_number_key" columns="task_series_uuid,task_number"/>
+        </unique-constraints>
+        <id name="uuid" column="uuid" type="guid"/>
+        <field name="workspaceUuid" column="workspace_uuid" type="guid"/>
+        <field name="seriesUuid" column="task_series_uuid" type="guid"/>
+        <field name="taskNumber" column="task_number" type="integer"/>
+        <field name="key" column="task_key" type="text"/>
+        <field name="title" column="title" type="text"/>
+        <field name="description" column="description" type="text">
+            <options><option name="default"></option></options>
+        </field>
+        <field name="done" column="done" type="boolean">
+            <options><option name="default">false</option></options>
+        </field>
+        <field name="version" column="version" type="integer">
+            <options><option name="default">1</option></options>
+        </field>
+        <field name="deletedAt" column="deleted_at" type="postgresql_datetimetz_immutable" nullable="true"/>
+    </entity>
+</doctrine-mapping>

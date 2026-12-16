@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+    <entity name="App\Workspace\Domain\Entity\WorkspaceMember" table="jm_workspace_user">
+        <indexes>
+            <index name="jm_workspace_user_user_id_idx" columns="user_id"/>
+        </indexes>
+        <id name="workspaceUuid" column="workspace_uuid" type="guid"/>
+        <id name="userId" column="user_id" type="integer"/>
+        <field name="role" type="string" length="6" enum-type="App\Workspace\Domain\WorkspaceMemberRole">
+            <options>
+                <option name="default">viewer</option>
+            </options>
+        </field>
+    </entity>
+</doctrine-mapping>

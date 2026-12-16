@@ -1,0 +1,93 @@
+{
+    "name": "janmikolas/task",
+    "description": "REST API for Task",
+    "type": "project",
+    "license": "proprietary",
+    "support": {
+        "source": "https://github.com/janmikolas/task-backend"
+    },
+    "require": {
+        "php": ">=8.5",
+        "ext-ctype": "*",
+        "ext-iconv": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "ext-pdo_pgsql": "*",
+        "doctrine/dbal": "^4.0",
+        "doctrine/doctrine-bundle": "^3.2",
+        "doctrine/doctrine-migrations-bundle": "^3.4",
+        "doctrine/orm": "^3.5",
+        "lexik/jwt-authentication-bundle": "^3.2",
+        "nelmio/api-doc-bundle": "^5.14",
+        "symfony/console": "8.2.*",
+        "symfony/dotenv": "8.2.*",
+        "symfony/framework-bundle": "8.2.*",
+        "symfony/runtime": "8.2.*",
+        "symfony/security-bundle": "8.2.*",
+        "symfony/yaml": "8.2.*"
+    },
+    "require-dev": {
+        "deptrac/deptrac": "^4.7.1",
+        "php-parallel-lint/php-parallel-lint": "^1.4",
+        "phpstan/extension-installer": "^1.4.3",
+        "phpstan/phpstan": "^2.2.7",
+        "phpstan/phpstan-doctrine": "^2.0.28",
+        "phpstan/phpstan-strict-rules": "^2.0.12",
+        "phpstan/phpstan-symfony": "^2.0.20",
+        "phpunit/phpunit": "^13.5",
+        "slevomat/coding-standard": "^8.31.1",
+        "squizlabs/php_codesniffer": "^4.0",
+        "symfony/browser-kit": "8.2.*",
+        "symfony/phpunit-bridge": "8.2.*",
+        "symplify/easy-coding-standard": "^13.2.17"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "phpstan/extension-installer": true,
+            "symfony/runtime": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "phplint": "parallel-lint bin config migrations public src tests",
+        "ecs": "ecs check --no-progress-bar",
+        "ecs:fix": "ecs check --fix",
+        "phpcs": "phpcs -sp",
+        "phpcs:fix": "phpcbf",
+        "phpunit": "@php vendor/bin/phpunit",
+        "phpunit:coverage": [
+            "@putenv XDEBUG_MODE=coverage",
+            "@php vendor/bin/phpunit --coverage-html tmp/phpunit-coverage --coverage-text"
+        ],
+        "phpstan": [
+            "@putenv APP_ENV=test",
+            "@putenv APP_DEBUG=1",
+            "@php bin/console cache:warmup @no_additional_args",
+            "phpstan analyse --debug --no-progress"
+        ],
+        "deptrac": "deptrac analyse --config-file=deptrac.php",
+        "doctrine:validate": "@php bin/console doctrine:schema:validate",
+        "check:static": [
+            "@phplint",
+            "@ecs",
+            "@phpcs",
+            "@phpstan",
+            "@deptrac"
+        ],
+        "check": [
+            "@check:static",
+            "@phpunit"
+        ]
+    }
+}

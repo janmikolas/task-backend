@@ -1,0 +1,12 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    session: false
+    handle_all_throwables: true
+    error_controller: App\System\Presentation\Http\Controller\ErrorController
+    exceptions:
+        App\Task\Domain\Exception\InvalidTaskField: { status_code: 400 }
+        App\Task\Domain\Exception\TaskVersionConflict: { status_code: 412 }
+
+when@test:
+    framework:
+        test: true

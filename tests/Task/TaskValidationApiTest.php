@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Task;
+
+use App\Tests\Support\ApiTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Checks request validation at the task and task series API boundaries.
+ */
+final class TaskValidationApiTest extends ApiTestCase
+{
+    private const string RESOURCE_UUID = '00000000-0000-4000-8000-000000000001';
+
+    /**
+     * Rejects incorrect content types, malformed JSON, and invalid fields before saving changes.
+     */
+    #[DataProvider('invalidRequests')]
+    public function testRejectsInvalidRequests(
+        string $method,
+        string $path,
+        string $contentType,
+        string $body,
+        int $status,
+    ): void {
+        $this->register('validation-owner');
+        $workspacePath = '/api/workspaces/' . $this->ownerWorkspaceUuid();
+        $this->client->request($method, $workspacePath . $path, server: [
+            'CONTENT_TYPE' => $contentType,
+        ], content: $body);
+
+        self::assertResponseStatusCodeSame($status);
+    }
+
+    /**
+     * Describes malformed and invalid task and series requests.
+     *
+     * @return iterable<string, array{string, string, string, string, int}>
+     */
+    public static function invalidRequests(): iterable
+    {
+        $taskPath = '/tasks/' . self::RESOURCE_UUID;
+        $seriesPath = '/task-series/' . self::RESOURCE_UUID;
+        $json = 'application/json';
+        $badRequest = Response::HTTP_BAD_REQUEST;
+        $unsupported = Response::HTTP_UNSUPPORTED_MEDIA_TYPE;
+
+        yield 'non-JSON task' => ['POST', '/tasks', 'text/plain', 'Draft', $unsupported];
+        yield 'malformed task JSON' => ['POST', '/tasks', $json, '{', $badRequest];
+        yield 'unknown task field' => ['POST', '/tasks', $json, '{"title":"Draft","extra":1}', $badRequest];
+        yield 'invalid task series UUID' => [
+            'POST', '/tasks', $json, '{"title":"Draft","seriesUuid":"series"}', $badRequest,
+        ];
+
+        yield 'invalid series filter' => ['GET', '/tasks?seriesUuid=series', $json, '', $badRequest];
+        yield 'blank task title' => ['POST', '/tasks', $json, '{"title":"   "}', $badRequest];
+        yield 'non-breaking space task title' => ['POST', '/tasks', $json, '{"title":"\u00a0"}', $badRequest];
+
+        $longTitle = json_encode([
+            'title' => str_repeat('💡', 201),
+        ], JSON_THROW_ON_ERROR);
+        $longTaskDescription = json_encode([
+            'title' => 'Draft',
+            'description' => str_repeat('ě', 10001),
+        ], JSON_THROW_ON_ERROR);
+
+        yield 'long title on create' => ['POST', '/tasks', $json, $longTitle, $badRequest];
+        yield 'long description on create' => ['POST', '/tasks', $json, $longTaskDescription, $badRequest];
+        yield 'invalid task description' => [
+            'POST', '/tasks', $json, '{"title":"Draft","description":100}', $badRequest,
+        ];
+
+        yield 'empty task update' => ['PATCH', $taskPath, $json, '{}', $badRequest];
+        yield 'long title on update' => ['PATCH', $taskPath, $json, $longTitle, $badRequest];
+        yield 'long description on update' => ['PATCH', $taskPath, $json, $longTaskDescription, $badRequest];
+        yield 'invalid completion flag' => ['PATCH', $taskPath, $json, '{"done":"true"}', $badRequest];
+        yield 'non-JSON series' => ['POST', '/task-series', 'text/plain', 'OPS', $unsupported];
+        yield 'malformed series JSON' => ['POST', '/task-series', $json, '{', $badRequest];
+        yield 'unknown series field' => ['POST', '/task-series', $json, '{"prefix":"OPS","extra":1}', $badRequest];
+        yield 'invalid series prefix' => ['POST', '/task-series', $json, '{"prefix":"invalid prefix"}', $badRequest];
+        yield 'long series prefix' => ['POST', '/task-series', $json, '{"prefix":"ABCDEFGHIJKLMNOPQ"}', $badRequest];
+        yield 'invalid series name' => ['POST', '/task-series', $json, '{"prefix":"OPS","name":" "}', $badRequest];
+
+        $longSeriesName = str_repeat('💡', 81);
+
+        yield 'long series name on create' => [
+            'POST', '/task-series', $json, json_encode([
+                'prefix' => 'OPS',
+                'name' => $longSeriesName,
+            ], JSON_THROW_ON_ERROR), $badRequest,
+        ];
+
+        yield 'long series name on rename' => [
+            'PATCH', $seriesPath, $json, json_encode([
+                'name' => $longSeriesName,
+            ], JSON_THROW_ON_ERROR), $badRequest,
+        ];
+
+        yield 'empty series rename' => ['PATCH', $seriesPath, $json, '{}', $badRequest];
+    }
+}

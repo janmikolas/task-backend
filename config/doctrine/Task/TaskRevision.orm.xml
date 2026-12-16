@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+    <entity name="App\Task\Domain\Entity\TaskRevision" table="jm_task_history">
+        <id name="taskUuid" column="task_uuid" type="guid"/>
+        <id name="version" column="version" type="integer"/>
+        <field name="author" column="author" type="text"/>
+        <field name="changedAt" column="changed_at" type="postgresql_datetimetz_immutable" generated="INSERT" insertable="false" updatable="false"/>
+        <field name="changes" column="changes" type="jsonb"/>
+    </entity>
+</doctrine-mapping>

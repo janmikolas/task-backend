@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Task;
+
+use App\Tests\Support\ApiTestCase;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Checks that task deletion hides the resource and preserves the stored history.
+ */
+final class TaskDeletionApiTest extends ApiTestCase
+{
+    /**
+     * Keeps the task and revisions in the database while rejecting later requests for it.
+     */
+    public function testDeletedTaskIsHiddenAndKeepsItsHistory(): void
+    {
+        $this->register('soft-delete-owner');
+        $workspacePath = '/api/workspaces/' . $this->ownerWorkspaceUuid();
+        $tasksPath = $workspacePath . '/tasks';
+
+        $this->client->request('GET', $workspacePath . '/task-series');
+        self::assertResponseIsSuccessful();
+        $series = $this->responseJson()[0];
+        self::assertIsArray($series);
+        $seriesUuid = $series['uuid'];
+        self::assertIsString($seriesUuid);
+
+        $this->client->jsonRequest('POST', $tasksPath, [
+            'title' => 'Draft ticket',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $uuid = $this->responseJson()['uuid'];
+        self::assertIsString($uuid);
+        $taskPath = $tasksPath . '/' . $uuid;
+
+        $this->client->jsonRequest('PATCH', $taskPath, [
+            'title' => 'Reviewed ticket',
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('ETag', '"2"');
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+        $connection = $entityManager->getConnection();
+        $parameters = [
+            'uuid' => $uuid,
+        ];
+        $historySql = 'SELECT * FROM jm_task_history WHERE task_uuid = :uuid ORDER BY version';
+        $history = $connection->fetchAllAssociative($historySql, $parameters);
+        self::assertCount(2, $history);
+
+        $this->client->request('DELETE', $taskPath);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        foreach ([$tasksPath, $tasksPath . '?seriesUuid=' . $seriesUuid] as $listPath) {
+            $this->client->request('GET', $listPath);
+            self::assertResponseIsSuccessful();
+            self::assertSame([], $this->responseJson());
+        }
+
+        $this->client->request('GET', $taskPath);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->client->request('GET', $taskPath . '/history');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->client->jsonRequest('PATCH', $taskPath, [
+            'done' => true,
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->client->request('DELETE', $taskPath);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $stored = $connection->fetchAssociative(
+            'SELECT title, version, deleted_at FROM jm_task WHERE uuid = :uuid',
+            $parameters,
+        );
+        self::assertIsArray($stored);
+        self::assertSame('Reviewed ticket', $stored['title']);
+        self::assertSame(2, $stored['version']);
+        self::assertIsString($stored['deleted_at']);
+        self::assertSame($history, $connection->fetchAllAssociative($historySql, $parameters));
+    }
+}

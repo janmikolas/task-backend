@@ -1,0 +1,23 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            - '../src/*/Application/Command/'
+            - '../src/*/Domain/Entity/'
+            - '../src/*/Domain/Exception/'
+            - '../src/*/Presentation/Http/Response/'
+
+    App\Auth\Domain\Repository\UserRepository: '@App\Auth\Infrastructure\Doctrine\DoctrineUserRepository'
+    App\Auth\Domain\Persistence\RegistrationTransaction: '@App\Auth\Infrastructure\Doctrine\DoctrineRegistrationTransaction'
+    App\Auth\Domain\Security\PasswordHasher: '@App\Auth\Infrastructure\Security\SymfonyPasswordHasher'
+
+    App\Workspace\Domain\Repository\WorkspaceRepository: '@App\Workspace\Infrastructure\Doctrine\DoctrineWorkspaceRepository'
+    App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler:
+        arguments:
+            $prefix: '%env(TASK_KEY_PREFIX)%'
+            $digitCount: '%env(int:TASK_KEY_DIGITS)%'

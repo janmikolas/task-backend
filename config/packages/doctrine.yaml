@@ -1,0 +1,33 @@
+doctrine:
+    dbal:
+        driver: pdo_pgsql
+        url: '%env(DATABASE_URL)%'
+        types:
+            postgresql_datetimetz_immutable: App\Task\Infrastructure\Doctrine\Type\PostgreSqlDateTimeTzImmutableType
+        # PostgreSQL constraints on these mapped tables are managed by SQL migrations.
+        schema_filter: '~^(?!(?:public\.)?jm_(?:workspace|workspace_user|task_series|task|task_history)$)~'
+    orm:
+        auto_mapping: false
+        naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        schema_ignore_classes:
+            - App\Workspace\Domain\Entity\Workspace
+            - App\Workspace\Domain\Entity\WorkspaceMember
+            - App\Task\Domain\Entity\TaskSeries
+            - App\Task\Domain\Entity\Task
+            - App\Task\Domain\Entity\TaskRevision
+        mappings:
+            Auth:
+                type: attribute
+                dir: '%kernel.project_dir%/src/Auth/Domain/Entity'
+                prefix: 'App\Auth\Domain\Entity'
+                is_bundle: false
+            Workspace:
+                type: xml
+                dir: '%kernel.project_dir%/config/doctrine/Workspace'
+                prefix: 'App\Workspace\Domain\Entity'
+                is_bundle: false
+            Task:
+                type: xml
+                dir: '%kernel.project_dir%/config/doctrine/Task'
+                prefix: 'App\Task\Domain\Entity'
+                is_bundle: false

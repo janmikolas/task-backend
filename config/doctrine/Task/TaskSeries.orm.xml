@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping">
+    <entity name="App\Task\Domain\Entity\TaskSeries" table="jm_task_series">
+        <id name="uuid" column="uuid" type="guid"/>
+        <field name="workspaceUuid" column="workspace_uuid" type="guid"/>
+        <field name="name" column="name" type="text"/>
+        <field name="prefix" column="prefix" type="text"/>
+        <field name="digitCount" column="digit_count" type="integer"/>
+        <field name="nextNumber" column="next_number" type="integer">
+            <options>
+                <option name="default">1</option>
+            </options>
+        </field>
+        <field name="isDefault" column="is_default" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
+    </entity>
+</doctrine-mapping>

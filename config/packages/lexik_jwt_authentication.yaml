@@ -1,0 +1,35 @@
+parameters:
+    env(JWT_COOKIE_SECURE): '1'
+
+lexik_jwt_authentication:
+    secret_key: '%kernel.project_dir%/config/jwt/private.pem'
+    public_key: '%kernel.project_dir%/config/jwt/public.pem'
+    pass_phrase: '%env(JWT_PASSPHRASE)%'
+    token_extractors:
+        authorization_header:
+            enabled: false
+        cookie:
+            enabled: true
+            name: task_auth
+    set_cookies:
+        task_auth:
+            path: /api
+            secure: '%env(bool:JWT_COOKIE_SECURE)%'
+            httpOnly: true
+            samesite: strict
+    remove_token_from_body_when_cookies_used: true
+    blocklist_token:
+        enabled: true
+        cache: cache.app
+
+when@dev:
+    parameters:
+        env(JWT_COOKIE_SECURE): '0'
+
+when@test:
+    parameters:
+        env(JWT_COOKIE_SECURE): '0'
+    lexik_jwt_authentication:
+        secret_key: '%env(TEST_JWT_SECRET_KEY)%'
+        public_key: '%env(TEST_JWT_PUBLIC_KEY)%'
+        pass_phrase: ''

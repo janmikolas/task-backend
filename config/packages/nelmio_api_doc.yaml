@@ -1,0 +1,200 @@
+nelmio_api_doc:
+    areas:
+        default:
+            path_patterns: ['^/api(?:/|$)']
+    documentation:
+        openapi: '3.2.0'
+        info:
+            title: Task API
+            version: 1.0.0
+        components:
+            securitySchemes:
+                sessionCookie:
+                    type: apiKey
+                    in: cookie
+                    name: task_auth
+            headers:
+                SessionCookie:
+                    description: The HttpOnly Task authentication cookie.
+                    schema: { type: string }
+                TaskVersion:
+                    description: The quoted current task version.
+                    schema: { type: string, example: '"1"' }
+            schemas:
+                Credentials:
+                    type: object
+                    required: [username, password]
+                    properties:
+                        username:
+                            type: string
+                            minLength: 3
+                            maxLength: 30
+                            pattern: '^[a-zA-Z0-9._-]+$'
+                        password:
+                            type: string
+                            format: password
+                            writeOnly: true
+                            description: A password of 8 to 72 bytes without null characters.
+                User:
+                    type: object
+                    required: [id, username]
+                    properties:
+                        id: { type: integer, minimum: 1 }
+                        username: { type: string }
+                Workspace:
+                    type: object
+                    required: [uuid, ownerUsername, role]
+                    properties:
+                        uuid: { type: string, format: uuid }
+                        ownerUsername: { type: string }
+                        role: { type: string, enum: [owner, viewer, editor] }
+                WorkspaceMember:
+                    type: object
+                    required: [username, role]
+                    properties:
+                        username: { type: string }
+                        role: { type: string, enum: [owner, viewer, editor] }
+                WorkspaceMemberRoleInput:
+                    type: object
+                    required: [role]
+                    additionalProperties: false
+                    properties:
+                        role: { type: string, enum: [viewer, editor] }
+                Task:
+                    type: object
+                    required: [uuid, key, title, description, done, version]
+                    properties:
+                        uuid: { type: string, format: uuid }
+                        key:
+                            type: string
+                            example: TASK-1
+                            description: The human-readable task key, unique within its workspace.
+                        title: { type: string }
+                        description: { type: string }
+                        done: { type: boolean }
+                        version: { type: integer, minimum: 1 }
+                TaskRevision:
+                    type: object
+                    required: [version, author, changedAt, changes]
+                    properties:
+                        version: { type: integer, minimum: 1 }
+                        author: { type: string }
+                        changedAt: { type: string, format: date-time }
+                        changes:
+                            type: array
+                            description: Fields changed by this revision. An empty list denotes task creation.
+                            items: { $ref: '#/components/schemas/TaskChange' }
+                TaskChange:
+                    type: object
+                    required: [field, before, after]
+                    properties:
+                        field: { type: string, enum: [title, description, done] }
+                        before: { type: [string, boolean] }
+                        after: { type: [string, boolean] }
+                CreateTask:
+                    type: object
+                    required: [title]
+                    additionalProperties: false
+                    properties:
+                        title:
+                            type: string
+                            minLength: 1
+                            maxLength: !php/const App\Task\Domain\ValueObject\TaskTitle::MAX_LENGTH
+                        description:
+                            type: string
+                            maxLength: !php/const App\Task\Domain\ValueObject\TaskDescription::MAX_LENGTH
+                            default: ''
+                        seriesUuid:
+                            type: string
+                            format: uuid
+                            description: The workspace series to use. Omit to use the default series.
+                TaskSeries:
+                    type: object
+                    required: [uuid, name, prefix, digitCount, isDefault]
+                    properties:
+                        uuid: { type: string, format: uuid }
+                        name: { type: string, example: Operations }
+                        prefix: { type: string, example: TASK- }
+                        digitCount: { type: integer, minimum: 1 }
+                        isDefault: { type: boolean }
+                CreateTaskSeries:
+                    type: object
+                    required: [prefix]
+                    additionalProperties: false
+                    properties:
+                        prefix:
+                            type: string
+                            minLength: 1
+                            maxLength: !php/const App\Task\Domain\TaskSeriesPrefix::MAX_CODE_LENGTH
+                            example: OPS
+                        name:
+                            type: string
+                            minLength: 1
+                            maxLength: !php/const App\Task\Domain\ValueObject\TaskSeriesName::MAX_LENGTH
+                            example: Operations
+                            description: Defaults to the series code without the trailing hyphen.
+                RenameTaskSeries:
+                    type: object
+                    required: [name]
+                    additionalProperties: false
+                    properties:
+                        name:
+                            type: string
+                            minLength: 1
+                            maxLength: !php/const App\Task\Domain\ValueObject\TaskSeriesName::MAX_LENGTH
+                            example: Operations
+                UpdateTask:
+                    type: object
+                    minProperties: 1
+                    additionalProperties: false
+                    properties:
+                        title:
+                            type: string
+                            minLength: 1
+                            maxLength: !php/const App\Task\Domain\ValueObject\TaskTitle::MAX_LENGTH
+                        description:
+                            type: string
+                            maxLength: !php/const App\Task\Domain\ValueObject\TaskDescription::MAX_LENGTH
+                        done: { type: boolean }
+                Error:
+                    type: object
+                    required: [message]
+                    properties:
+                        message: { type: string }
+                        code: { type: integer }
+            responses:
+                BadRequest:
+                    description: Invalid JSON or request fields.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
+                Unauthorized:
+                    description: Credentials or authentication cookie are missing or invalid.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
+                UnsupportedMediaType:
+                    description: The request must contain JSON.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
+                InvalidTaskPayload:
+                    description: Invalid JSON or task fields.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
+                TaskNotFound:
+                    description: The requested workspace or task is unavailable to the current account.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
+                TaskVersionConflict:
+                    description: The task version no longer matches If-Match.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
+                WorkspaceMemberNotFound:
+                    description: The requested workspace, account, or membership is unavailable for this operation.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
