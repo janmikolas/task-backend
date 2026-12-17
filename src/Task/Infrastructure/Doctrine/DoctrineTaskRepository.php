@@ -6,6 +6,7 @@ namespace App\Task\Infrastructure\Doctrine;
 
 use App\Task\Application\Port\TaskWriter;
 use App\Task\Domain\Entity\Task;
+use App\Task\Domain\Entity\TaskRevision;
 use App\Task\Domain\Entity\TaskSeries;
 use App\Task\Domain\Repository\TaskRepository;
 use App\Workspace\Domain\Entity\Workspace;
@@ -19,8 +20,7 @@ use Doctrine\ORM\QueryBuilder;
 /**
  * Stores workspace tasks, their counters and their revisions through Doctrine ORM.
  *
- * @phpstan-import-type TaskChange from TaskRepository
- * @phpstan-import-type TaskRevision from TaskRepository
+ * @phpstan-import-type TaskChange from TaskRevision
  */
 final readonly class DoctrineTaskRepository implements TaskRepository, TaskWriter
 {
@@ -79,21 +79,6 @@ final readonly class DoctrineTaskRepository implements TaskRepository, TaskWrite
         $query->setHint(Query::HINT_REFRESH, true);
 
         return $query->getOneOrNullResult(Query::HYDRATE_OBJECT);
-    }
-
-    /**
-     * Returns the recorded history of an accessible task.
-     *
-     * @return list<TaskRevision>|null
-     */
-    public function historyForMember(
-        int $userId,
-        string $workspaceUuid,
-        string $taskUuid,
-        int $offset,
-        int $limit,
-    ): ?array {
-        return $this->history->listForMember($userId, $workspaceUuid, $taskUuid, $offset, $limit);
     }
 
     /**

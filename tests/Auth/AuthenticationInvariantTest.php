@@ -20,6 +20,7 @@ use App\Task\Application\QueryHandler\GetTaskHandler;
 use App\Task\Domain\Repository\TaskRepository;
 use App\Task\Presentation\Http\Controller\TaskController;
 use App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler;
+use App\Workspace\Application\Port\WorkspaceReader;
 use App\Workspace\Application\QueryHandler\ListWorkspacesHandler;
 use App\Workspace\Domain\Repository\WorkspaceRepository;
 use App\Workspace\Presentation\Http\Controller\ListWorkspacesController;
@@ -144,7 +145,7 @@ final class AuthenticationInvariantTest extends TestCase
      */
     public function testWorkspaceListRequiresAPersistedUser(): void
     {
-        $workspaces = $this->createMock(WorkspaceRepository::class);
+        $workspaces = $this->createMock(WorkspaceReader::class);
         $workspaces->expects(self::never())->method('listForMember');
 
         $this->expectException(LogicException::class);

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace App\Workspace\Application\QueryHandler;
 
-use App\Workspace\Domain\Repository\WorkspaceRepository;
+use App\Workspace\Application\Dto\WorkspaceMemberListItem;
+use App\Workspace\Application\Port\WorkspaceReader;
 
 /**
  * Lists a page of members of a workspace owned by the account.
- *
- * @phpstan-import-type WorkspaceMemberListItem from WorkspaceRepository
  */
 final readonly class ListWorkspaceMembersHandler
 {
-    /** Receives the member listing repository. */
-    public function __construct(private WorkspaceRepository $workspaces)
+    /** Receives the member listing reader. */
+    public function __construct(private WorkspaceReader $workspaces)
     {
     }
 

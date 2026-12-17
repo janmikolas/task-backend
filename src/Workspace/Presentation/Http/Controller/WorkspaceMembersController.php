@@ -13,6 +13,7 @@ use App\Workspace\Application\CommandHandler\ChangeWorkspaceMemberRoleHandler;
 use App\Workspace\Application\CommandHandler\RemoveWorkspaceMemberHandler;
 use App\Workspace\Application\QueryHandler\ListWorkspaceMembersHandler;
 use App\Workspace\Presentation\Http\Request\WorkspaceMemberRequest;
+use App\Workspace\Presentation\Http\Response\WorkspaceResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -95,7 +96,7 @@ final readonly class WorkspaceMembersController
             'username' => $username,
         ]);
 
-        return new JsonResponse($page['members'], headers: $links);
+        return new JsonResponse(array_map(WorkspaceResponse::fromMember(...), $page['members']), headers: $links);
     }
 
     /**

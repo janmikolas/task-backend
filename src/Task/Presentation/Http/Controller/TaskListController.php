@@ -118,6 +118,6 @@ final readonly class TaskListController
 
         $links = $this->pagination->links($request, $offset, $limit, $history['hasMore']);
 
-        return new JsonResponse($history['items'], headers: $links);
+        return new JsonResponse(array_map(TaskResponse::fromHistoryItem(...), $history['items']), headers: $links);
     }
 }

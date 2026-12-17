@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Task\Infrastructure\Doctrine;
 
 use App\Auth\Domain\Entity\User;
+use App\Task\Application\Dto\TaskHistoryItem;
+use App\Task\Application\Port\TaskHistoryReader;
 use App\Task\Domain\Entity\Task;
 use App\Task\Domain\Entity\TaskRevision;
-use App\Task\Domain\Repository\TaskRepository;
 use App\Workspace\Domain\Entity\WorkspaceMember;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\EntityManagerInterface;
@@ -16,10 +17,9 @@ use LogicException;
 /**
  * Stores and reads task history in the context of workspace membership.
  *
- * @phpstan-import-type TaskChange from TaskRepository
- * @phpstan-import-type TaskRevision from TaskRepository as TaskRevisionData
+ * @phpstan-import-type TaskChange from TaskRevision
  */
-final readonly class DoctrineTaskHistory
+final readonly class DoctrineTaskHistory implements TaskHistoryReader
 {
     private const string ACCESSIBLE_TASK = 'SELECT t.uuid FROM ' . Task::class . ' t '
         . 'WHERE t.workspaceUuid = :workspace AND t.uuid = :task AND t.deletedAt IS NULL AND EXISTS ('
@@ -36,7 +36,7 @@ final readonly class DoctrineTaskHistory
     /**
      * Reads revisions for a workspace member and distinguishes an empty history from an inaccessible task.
      *
-     * @return list<TaskRevisionData>|null
+     * @return list<TaskHistoryItem>|null
      */
     public function listForMember(
         int $userId,
@@ -56,7 +56,7 @@ final readonly class DoctrineTaskHistory
         )->setParameters($parameters)->setFirstResult($offset)->setMaxResults($limit)->getResult();
 
         if ($revisions !== []) {
-            return array_map(self::publicFields(...), $revisions);
+            return array_map(self::toHistoryItem(...), $revisions);
         }
 
         $accessible = $this->entityManager->createQuery(self::ACCESSIBLE_TASK)
@@ -88,17 +88,10 @@ final readonly class DoctrineTaskHistory
     }
 
     /**
-     * Returns the public fields of a saved task revision.
-     *
-     * @return TaskRevisionData
+     * Projects the saved revision for the history query.
      */
-    private static function publicFields(TaskRevision $revision): array
+    private static function toHistoryItem(TaskRevision $revision): TaskHistoryItem
     {
-        return [
-            'version' => $revision->version,
-            'author' => $revision->author,
-            'changedAt' => $revision->changedAt()->format(DATE_ATOM),
-            'changes' => $revision->changes,
-        ];
+        return new TaskHistoryItem($revision->version, $revision->author, $revision->changedAt(), $revision->changes);
     }
 }

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Task\Application\Port;
 
 use App\Task\Domain\Entity\Task;
+use App\Task\Domain\Entity\TaskRevision;
 use App\Task\Domain\Entity\TaskSeries;
-use App\Task\Domain\Repository\TaskRepository;
 use Closure;
 
 /**
  * Supports task writes under workspace and task-series locks.
  *
- * @phpstan-import-type TaskChange from TaskRepository
+ * @phpstan-import-type TaskChange from TaskRevision
  */
 interface TaskWriter
 {

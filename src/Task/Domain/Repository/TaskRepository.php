@@ -7,10 +7,7 @@ namespace App\Task\Domain\Repository;
 use App\Task\Domain\Entity\Task;
 
 /**
- * Reads tasks and history in the context of workspace membership.
- *
- * @phpstan-type TaskChange array{field: 'title'|'description'|'done', before: string|bool, after: string|bool}
- * @phpstan-type TaskRevision array{version: int, author: string, changedAt: string, changes: list<TaskChange>}
+ * Reads tasks in the context of workspace membership.
  */
 interface TaskRepository
 {
@@ -31,17 +28,4 @@ interface TaskRepository
      * Finds a task in the caller's workspace.
      */
     public function findForMember(int $userId, string $workspaceUuid, string $taskUuid): ?Task;
-
-    /**
-     * Lists an accessible task's revisions, most recent first.
-     *
-     * @return list<TaskRevision>|null
-     */
-    public function historyForMember(
-        int $userId,
-        string $workspaceUuid,
-        string $taskUuid,
-        int $offset,
-        int $limit,
-    ): ?array;
 }

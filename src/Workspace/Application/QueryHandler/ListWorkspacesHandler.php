@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace App\Workspace\Application\QueryHandler;
 
-use App\Workspace\Domain\Repository\WorkspaceRepository;
+use App\Workspace\Application\Dto\WorkspaceListItem;
+use App\Workspace\Application\Port\WorkspaceReader;
 
 /**
  * Lists workspaces available to the current account.
- *
- * @phpstan-import-type WorkspaceListItem from WorkspaceRepository
  */
 final readonly class ListWorkspacesHandler
 {
-    /** Receives the workspace listing repository. */
-    public function __construct(private WorkspaceRepository $workspaces)
+    /** Receives the workspace listing reader. */
+    public function __construct(private WorkspaceReader $workspaces)
     {
     }
 

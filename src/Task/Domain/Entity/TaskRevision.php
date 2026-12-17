@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Task\Domain\Entity;
 
-use App\Task\Domain\Repository\TaskRepository;
 use DateTimeImmutable;
 use LogicException;
 
 /**
  * A saved version of a task and the fields changed by that version.
  *
- * @phpstan-import-type TaskChange from TaskRepository
+ * @phpstan-type TaskChange array{field: 'title'|'description'|'done', before: string|bool, after: string|bool}
  */
 final class TaskRevision
 {

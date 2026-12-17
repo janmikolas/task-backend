@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace App\Workspace\Domain\Repository;
 
 /**
- * Persists workspaces and reads workspace listings.
- *
- * @phpstan-type WorkspaceListItem array{uuid: string, ownerUsername: string, role: 'owner'|'viewer'|'editor'}
- * @phpstan-type WorkspaceMemberListItem array{username: string, role: 'owner'|'viewer'|'editor'}
+ * Persists workspaces and their initial memberships.
  */
 interface WorkspaceRepository
 {
@@ -16,24 +13,4 @@ interface WorkspaceRepository
      * Stores a workspace and enrolls its owner as a member.
      */
     public function addPersonal(string $uuid, int $ownerUserId): void;
-
-    /**
-     * Lists workspaces available to the account, with its personal workspace first.
-     *
-     * @return list<WorkspaceListItem>
-     */
-    public function listForMember(int $userId): array;
-
-    /**
-     * Returns the members of a workspace that the caller owns.
-     *
-     * @return list<WorkspaceMemberListItem>|null
-     */
-    public function listMembersForOwner(
-        int $ownerId,
-        string $workspaceUuid,
-        int $offset,
-        int $limit,
-        ?string $username = null,
-    ): ?array;
 }

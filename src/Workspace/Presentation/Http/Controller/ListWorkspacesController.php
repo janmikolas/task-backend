@@ -7,6 +7,7 @@ namespace App\Workspace\Presentation\Http\Controller;
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Attribute\CurrentAccount;
 use App\Workspace\Application\QueryHandler\ListWorkspacesHandler;
+use App\Workspace\Presentation\Http\Response\WorkspaceResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -39,6 +40,8 @@ final class ListWorkspacesController
         User $user,
         ListWorkspacesHandler $listWorkspaces,
     ): JsonResponse {
-        return new JsonResponse($listWorkspaces($user->persistedId()));
+        $workspaces = $listWorkspaces($user->persistedId());
+
+        return new JsonResponse(array_map(WorkspaceResponse::fromWorkspace(...), $workspaces));
     }
 }

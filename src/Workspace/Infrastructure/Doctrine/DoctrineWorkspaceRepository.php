@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Workspace\Infrastructure\Doctrine;
 
+use App\Workspace\Application\Dto\WorkspaceListItem;
+use App\Workspace\Application\Dto\WorkspaceMemberListItem;
+use App\Workspace\Application\Port\WorkspaceReader;
 use App\Workspace\Domain\Entity\Workspace;
 use App\Workspace\Domain\Entity\WorkspaceMember;
 use App\Workspace\Domain\Repository\WorkspaceRepository;
@@ -11,11 +14,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Persists personal workspaces and reads workspace listings from PostgreSQL.
- *
- * @phpstan-import-type WorkspaceListItem from WorkspaceRepository
- * @phpstan-import-type WorkspaceMemberListItem from WorkspaceRepository
  */
-final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
+final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository, WorkspaceReader
 {
     /**
      * Receives the entity manager shared with account registration.
@@ -44,12 +44,12 @@ final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
     public function listForMember(int $userId): array
     {
         return $this->entityManager->createQuery(<<<'DQL'
-            SELECT w.uuid, u.username AS ownerUsername,
+            SELECT NEW App\Workspace\Application\Dto\WorkspaceListItem(w.uuid, u.username,
                 CASE
                     WHEN w.ownerUserId = m.userId THEN 'owner'
                     WHEN m.role = 'editor' THEN 'editor'
                     ELSE 'viewer'
-                END AS role,
+                END),
                 CASE WHEN w.ownerUserId = m.userId THEN 1 ELSE 0 END AS HIDDEN ownerFirst
             FROM App\Workspace\Domain\Entity\WorkspaceMember m
             JOIN App\Workspace\Domain\Entity\Workspace w ON w.uuid = m.workspaceUuid
@@ -74,12 +74,12 @@ final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
         ?string $username = null,
     ): ?array {
         $dql = <<<'DQL'
-            SELECT u.username,
+            SELECT NEW App\Workspace\Application\Dto\WorkspaceMemberListItem(u.username,
                 CASE
                     WHEN w.ownerUserId = m.userId THEN 'owner'
                     WHEN m.role = 'editor' THEN 'editor'
                     ELSE 'viewer'
-                END AS role,
+                END),
                 CASE WHEN w.ownerUserId = m.userId THEN 1 ELSE 0 END AS HIDDEN ownerFirst
             FROM App\Workspace\Domain\Entity\WorkspaceMember m
             JOIN App\Workspace\Domain\Entity\Workspace w ON w.uuid = m.workspaceUuid

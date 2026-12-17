@@ -8,6 +8,7 @@ services:
         exclude:
             - '../src/Kernel.php'
             - '../src/*/Application/Command/'
+            - '../src/*/Application/Dto/'
             - '../src/*/Domain/Entity/'
             - '../src/*/Domain/Exception/'
             - '../src/*/Presentation/Http/Response/'
@@ -17,7 +18,9 @@ services:
     auth.registration_success: '@App\Auth\Infrastructure\Security\RegistrationSuccess'
 
     App\Shared\Application\Port\Transaction: '@App\Shared\Infrastructure\Doctrine\DoctrineTransaction'
+    App\Workspace\Application\Port\WorkspaceReader: '@App\Workspace\Infrastructure\Doctrine\DoctrineWorkspaceRepository'
     App\Workspace\Domain\Repository\WorkspaceRepository: '@App\Workspace\Infrastructure\Doctrine\DoctrineWorkspaceRepository'
+    App\Task\Application\Port\TaskHistoryReader: '@App\Task\Infrastructure\Doctrine\DoctrineTaskHistory'
     App\Task\Application\CommandHandler\CreateDefaultTaskSeriesWithinTransactionHandler:
         arguments:
             $prefix: '%env(TASK_KEY_PREFIX)%'
