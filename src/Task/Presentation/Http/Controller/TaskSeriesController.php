@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
+use App\Shared\Presentation\Http\Attribute\CurrentAccount;
 use App\Task\Application\TaskSeriesUseCases;
 use App\Task\Domain\Exception\TaskSeriesPrefixTaken;
 use App\Task\Presentation\Http\Request\TaskSeriesRequest;
@@ -18,7 +19,6 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Exposes the task numbering series of a workspace.
@@ -56,7 +56,7 @@ final readonly class TaskSeriesController
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
     public function list(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
     ): JsonResponse {
@@ -87,7 +87,7 @@ final readonly class TaskSeriesController
     #[OA\Response(response: Response::HTTP_CONFLICT, description: 'The prefix conflicts with a workspace series.')]
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
     public function create(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         Request $request,
@@ -131,7 +131,7 @@ final readonly class TaskSeriesController
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
     public function rename(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $seriesUuid,

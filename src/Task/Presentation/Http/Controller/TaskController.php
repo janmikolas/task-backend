@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
+use App\Shared\Presentation\Http\Attribute\CurrentAccount;
 use App\Task\Application\CommandHandler\CreateTaskHandler;
 use App\Task\Application\CommandHandler\DeleteTaskHandler;
 use App\Task\Application\CommandHandler\UpdateTaskHandler;
@@ -24,7 +25,6 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Exposes tasks within the current account's workspace.
@@ -72,7 +72,7 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
     #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/RateLimitExceeded')]
     public function create(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         Request $request,
@@ -122,7 +122,7 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
     public function get(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $taskUuid,
@@ -162,7 +162,7 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
     #[OA\Response(response: Response::HTTP_PRECONDITION_REQUIRED, ref: '#/components/responses/TaskVersionRequired')]
     public function update(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $taskUuid,
@@ -200,7 +200,7 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
     #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/RateLimitExceeded')]
     public function delete(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $taskUuid,

@@ -15,6 +15,7 @@ services:
     App\Auth\Domain\Repository\UserRepository: '@App\Auth\Infrastructure\Doctrine\DoctrineUserRepository'
     App\Auth\Domain\Persistence\RegistrationTransaction: '@App\Auth\Infrastructure\Doctrine\DoctrineRegistrationTransaction'
     App\Auth\Domain\Security\PasswordHasher: '@App\Auth\Infrastructure\Security\SymfonyPasswordHasher'
+    auth.registration_success: '@App\Auth\Infrastructure\Security\RegistrationSuccess'
 
     App\Workspace\Domain\Repository\WorkspaceRepository: '@App\Workspace\Infrastructure\Doctrine\DoctrineWorkspaceRepository'
     App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler:

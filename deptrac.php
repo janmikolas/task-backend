@@ -89,12 +89,6 @@ return static function (DeptracConfig $config): void {
     $openApiMetadata = Layer::withName('External:OpenApiMetadata')->collectors(
         ClassLikeConfig::create('^(?:OpenApi\\|Nelmio\\ApiDocBundle\\).*'),
     );
-    $authContracts = Layer::withName('External:AuthContracts')->collectors(
-        ClassLikeConfig::create('^Doctrine\\ORM\\Mapping\\.*$'),
-        ClassLikeConfig::create(
-            '^Symfony\\Component\\Security\\Core\\User\\(?:UserInterface|PasswordAuthenticatedUserInterface)$',
-        ),
-    );
     $vendor = Layer::withName('External:Vendor')->collectors(
         BoolConfig::create(
             must: [
@@ -104,7 +98,7 @@ return static function (DeptracConfig $config): void {
                     array_values($vendorPackages),
                 ),
             ],
-            mustNot: [LayerConfig::create($openApiMetadata), LayerConfig::create($authContracts)],
+            mustNot: [LayerConfig::create($openApiMetadata)],
         ),
     );
     $bootstrap = Layer::withName('Project:Bootstrap')->collectors(
@@ -284,20 +278,18 @@ return static function (DeptracConfig $config): void {
     $applicationDependencies = [...$domainDependencies, ...$allApplicationLayers, $applicationPorts];
     $allLayers = array_merge(
         $projectLayers,
-        [$unclassifiedProject, $openApiMetadata, $authContracts, $vendor],
+        [$unclassifiedProject, $openApiMetadata, $vendor],
     );
     $rulesets = [
-        Ruleset::forLayer($bootstrap)->accesses($vendor, $authContracts),
+        Ruleset::forLayer($bootstrap)->accesses($vendor),
         Ruleset::forLayer($unclassifiedProject),
         Ruleset::forLayer($openApiMetadata),
-        Ruleset::forLayer($authContracts),
         Ruleset::forLayer($vendor),
         Ruleset::forLayer($domainPorts)->accesses(...$domainDependencies),
     ];
 
-    foreach ($domainLayers as $modulePath => $domainLayer) {
-        $allowedLayers = $modulePath === 'Auth' ? [...$domainDependencies, $authContracts] : $domainDependencies;
-        $rulesets[] = Ruleset::forLayer($domainLayer)->accesses(...$allowedLayers);
+    foreach ($domainLayers as $domainLayer) {
+        $rulesets[] = Ruleset::forLayer($domainLayer)->accesses(...$domainDependencies);
     }
 
     foreach ([...$allApplicationLayers, $applicationPorts] as $applicationLayer) {
@@ -309,7 +301,7 @@ return static function (DeptracConfig $config): void {
             $allDomainLayers,
             $allApplicationLayers,
             $scopedLayers($modulePath, $httpBoundaryLayers),
-            [$openApiMetadata, $vendor, $authContracts],
+            [$openApiMetadata, $vendor],
         );
         $rulesets[] = Ruleset::forLayer($httpBoundaryLayer)->accesses(...$allowedLayers);
     }
@@ -318,7 +310,7 @@ return static function (DeptracConfig $config): void {
         $allowedLayers = $mergeLayers(
             $applicationDependencies,
             $scopedLayers($modulePath, $infrastructureLayers),
-            [$vendor, $authContracts],
+            [$vendor],
         );
         $rulesets[] = Ruleset::forLayer($infrastructureLayer)->accesses(...$allowedLayers);
     }
@@ -329,7 +321,7 @@ return static function (DeptracConfig $config): void {
             $allApplicationLayers,
             $scopedLayers($modulePath, $httpBoundaryLayers),
             $scopedLayers($modulePath, $presentationLayers),
-            [$openApiMetadata, $vendor, $authContracts],
+            [$openApiMetadata, $vendor],
         );
         $rulesets[] = Ruleset::forLayer($presentationLayer)->accesses(...$allowedLayers);
     }

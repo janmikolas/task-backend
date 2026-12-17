@@ -17,8 +17,8 @@ doctrine:
             - App\Task\Domain\Entity\TaskRevision
         mappings:
             Auth:
-                type: attribute
-                dir: '%kernel.project_dir%/src/Auth/Domain/Entity'
+                type: xml
+                dir: '%kernel.project_dir%/src/Auth/Infrastructure/Doctrine/Mapping'
                 prefix: 'App\Auth\Domain\Entity'
                 is_bundle: false
             Workspace:

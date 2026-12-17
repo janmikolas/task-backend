@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Workspace\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
+use App\Shared\Presentation\Http\Attribute\CurrentAccount;
 use App\Shared\Presentation\Http\Pagination;
 use App\Workspace\Application\CommandHandler\ManageWorkspaceMembersHandler;
 use App\Workspace\Application\QueryHandler\ListWorkspaceMembersHandler;
@@ -18,7 +19,6 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Manages membership and its permissions in an owned workspace.
@@ -70,7 +70,7 @@ final readonly class WorkspaceMembersController
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/WorkspaceMemberNotFound')]
     public function list(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         Request $request,
@@ -109,7 +109,7 @@ final readonly class WorkspaceMembersController
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/WorkspaceMemberNotFound')]
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
     public function add(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $username,
@@ -137,7 +137,7 @@ final readonly class WorkspaceMembersController
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/WorkspaceMemberNotFound')]
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
     public function updateRole(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $username,
@@ -162,7 +162,7 @@ final readonly class WorkspaceMembersController
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/WorkspaceMemberNotFound')]
     public function remove(
-        #[CurrentUser]
+        #[CurrentAccount]
         User $user,
         string $workspaceUuid,
         string $username,

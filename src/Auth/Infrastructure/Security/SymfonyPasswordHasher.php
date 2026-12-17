@@ -30,6 +30,6 @@ final readonly class SymfonyPasswordHasher implements PasswordHasher
         #[SensitiveParameter]
         string $password,
     ): string {
-        return $this->passwordHasher->hashPassword($user, $password);
+        return $this->passwordHasher->hashPassword(new SymfonyUser($user), $password);
     }
 }

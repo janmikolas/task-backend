@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Auth\Presentation\Http\Controller;
 
 use App\Auth\Application\CommandHandler\RegisterUserHandler;
+use App\Auth\Domain\Entity\User;
 use App\Auth\Domain\Exception\InvalidRegistration;
 use App\Auth\Domain\Exception\UsernameAlreadyTaken;
 use App\Auth\Presentation\Http\Request\CredentialsRequest;
 use App\Auth\Presentation\Http\Response\UserResponse;
-use Lexik\Bundle\JWTAuthenticationBundle\Security\Http\Authentication\AuthenticationSuccessHandler;
+use Closure;
 use OpenApi\Attributes as OA;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireCallable;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +29,8 @@ final class RegisterController
 {
     /**
      * Creates an account and signs it in through the configured authentication cookie.
+     *
+     * @param Closure(User, array{id: int, username: string}): Response $signIn
      */
     #[OA\Post(summary: 'Register and sign in', tags: ['Authentication'])]
     #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/Credentials'))]
@@ -53,8 +56,8 @@ final class RegisterController
     public function __invoke(
         Request $request,
         RegisterUserHandler $registerUser,
-        #[Autowire(service: 'lexik_jwt_authentication.handler.authentication_success')]
-        AuthenticationSuccessHandler $authentication,
+        #[AutowireCallable(service: 'auth.registration_success')]
+        Closure $signIn,
     ): Response {
         try {
             $command = CredentialsRequest::forRegistration($request);
@@ -76,7 +79,7 @@ final class RegisterController
             ], Response::HTTP_CONFLICT);
         }
 
-        $response = $authentication->handleAuthenticationSuccess($user, data: UserResponse::fromUser($user));
+        $response = $signIn($user, UserResponse::fromUser($user));
         $response->setStatusCode(Response::HTTP_CREATED);
 
         return $response;
