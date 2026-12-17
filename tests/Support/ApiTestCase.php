@@ -29,6 +29,9 @@ abstract class ApiTestCase extends WebTestCase
      */
     private ?Connection $connection = null;
 
+    /** Tracks a test schema committed explicitly for use by a separate connection. */
+    private ?string $committedSchema = null;
+
     /**
      * Creates a fresh schema and applies the application's Doctrine migrations.
      */
@@ -59,13 +62,37 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * Rolls back the schema and test data by closing the database connection.
+     * Removes committed fixtures and rolls back transactional fixtures by closing the connection.
      */
     protected function tearDown(): void
     {
-        $this->connection?->close();
+        try {
+            if ($this->committedSchema !== null && $this->connection !== null) {
+                $this->connection->close();
+                $identifier = $this->connection->quoteSingleIdentifier($this->committedSchema);
+                $this->connection->executeStatement('DROP SCHEMA ' . $identifier . ' CASCADE');
+            }
+        } finally {
+            $this->connection?->close();
 
-        parent::tearDown();
+            parent::tearDown();
+        }
+    }
+
+    /** Commits the test schema and fixtures so independent connections can see them. */
+    protected function commitFixtures(): string
+    {
+        $connection = $this->connection;
+        self::assertInstanceOf(Connection::class, $connection);
+        $schema = $connection->fetchOne('SELECT current_schema()');
+        self::assertIsString($schema);
+        self::assertStringStartsWith('task_test_', $schema);
+
+        $connection->commit();
+        $this->committedSchema = $schema;
+        $connection->executeStatement('SET search_path TO ' . $connection->quoteSingleIdentifier($schema));
+
+        return $schema;
     }
 
     /**
