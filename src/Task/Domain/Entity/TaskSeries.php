@@ -7,6 +7,7 @@ namespace App\Task\Domain\Entity;
 use App\Shared\Domain\ValueObject\Uuid;
 use App\Task\Domain\TaskSeriesPrefix;
 use App\Task\Domain\ValueObject\TaskSeriesName;
+use InvalidArgumentException;
 use UnexpectedValueException;
 
 /**
@@ -28,6 +29,9 @@ final class TaskSeries
         public readonly int $digitCount,
         public readonly bool $isDefault,
     ) {
+        if (trim($prefix) === '' || $digitCount < 1) {
+            throw new InvalidArgumentException('Task keys require a prefix and a positive digit count.');
+        }
     }
 
     /**

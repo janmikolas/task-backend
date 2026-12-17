@@ -2,21 +2,22 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Workspace;
+namespace App\Tests\Task;
 
-use App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler;
-use App\Workspace\Domain\Repository\WorkspaceRepository;
+use App\Task\Domain\Entity\TaskSeries;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tests the configuration required to provision a personal workspace.
+ * Covers the numbering format enforced by the default task series.
  */
-final class CreatePersonalWorkspaceHandlerTest extends TestCase
+final class TaskSeriesTest extends TestCase
 {
+    private const string WORKSPACE_UUID = '00000000-0000-4000-8000-000000000001';
+
     /**
-     * Rejects invalid task numbering defaults before creating a workspace.
+     * Rejects invalid numbering defaults at the domain boundary.
      */
     #[DataProvider('invalidKeyConfiguration')]
     public function testRejectsInvalidTaskKeyConfiguration(string $prefix, int $digitCount): void
@@ -24,7 +25,16 @@ final class CreatePersonalWorkspaceHandlerTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Task keys require a prefix and a positive digit count.');
 
-        new CreatePersonalWorkspaceHandler(self::createStub(WorkspaceRepository::class), $prefix, $digitCount);
+        TaskSeries::createDefault(self::WORKSPACE_UUID, $prefix, $digitCount);
+    }
+
+    /** Keeps explicitly configured prefixes and widths for default series. */
+    public function testKeepsTheConfiguredNumberingFormat(): void
+    {
+        $series = TaskSeries::createDefault(self::WORKSPACE_UUID, 'OPS', 3);
+
+        self::assertSame('OPS', $series->prefix);
+        self::assertSame(3, $series->digitCount);
     }
 
     /**
@@ -36,5 +46,6 @@ final class CreatePersonalWorkspaceHandlerTest extends TestCase
     {
         yield 'blank prefix' => [' ', 1];
         yield 'zero digits' => ['TASK-', 0];
+        yield 'negative digits' => ['TASK-', -1];
     }
 }

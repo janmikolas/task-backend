@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Auth;
 
 use App\Auth\Domain\Entity\User;
+use App\Task\Application\Port\TaskSeriesWriter;
 use App\Tests\Support\ApiTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -41,6 +43,25 @@ final class AuthenticationApiTest extends ApiTestCase
         $currentUser = $this->client->getResponse()->getContent();
         self::assertIsString($currentUser);
         self::assertJsonStringEqualsJsonString($registration, $currentUser);
+    }
+
+    /** Rolls back the account and workspace when provisioning the default series fails. */
+    public function testRegistrationRollsBackWhenDefaultSeriesCannotBeCreated(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+        $connection = $entityManager->getConnection();
+        $series = $this->createMock(TaskSeriesWriter::class);
+        $series->expects(self::once())->method('add')->willThrowException(new RuntimeException('Cannot add series.'));
+        self::getContainer()->set(TaskSeriesWriter::class, $series);
+
+        $this->client->jsonRequest('POST', '/api/auth/register', $this->credentials());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertNull($this->client->getCookieJar()->get(self::COOKIE_NAME, '/api'));
+        self::assertSame([], $connection->fetchFirstColumn('SELECT id FROM jm_user'));
+        self::assertSame([], $connection->fetchFirstColumn('SELECT uuid FROM jm_workspace'));
+        self::assertSame([], $connection->fetchFirstColumn('SELECT workspace_uuid FROM jm_workspace_user'));
     }
 
     /**

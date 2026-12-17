@@ -7,13 +7,15 @@ namespace App\Tests\Auth;
 use App\Auth\Application\Command\RegisterUserCommand;
 use App\Auth\Application\CommandHandler\RegisterUserHandler;
 use App\Auth\Domain\Entity\User;
-use App\Auth\Domain\Persistence\RegistrationTransaction;
 use App\Auth\Domain\Repository\UserRepository;
 use App\Auth\Domain\Security\PasswordHasher;
 use App\Auth\Presentation\Http\Controller\LogoutController;
 use App\Auth\Presentation\Http\EventListener\LoginRateLimitListener;
 use App\Auth\Presentation\Http\EventListener\LogoutResponseListener;
 use App\Auth\Presentation\Http\Response\UserResponse;
+use App\Shared\Application\Port\Transaction;
+use App\Task\Application\CommandHandler\CreateDefaultTaskSeriesWithinTransactionHandler;
+use App\Task\Application\Port\TaskSeriesWriter;
 use App\Task\Application\Query\TaskQueries;
 use App\Task\Domain\Repository\TaskRepository;
 use App\Task\Presentation\Http\Controller\TaskController;
@@ -46,15 +48,20 @@ final class AuthenticationInvariantTest extends TestCase
         $workspaces->expects(self::never())->method('addPersonal');
         $passwordHasher = self::createStub(PasswordHasher::class);
         $passwordHasher->method('hash')->willReturn('password-hash');
-        $transaction = self::createStub(RegistrationTransaction::class);
+        $transaction = self::createStub(Transaction::class);
         $transaction->method('run')->willReturnCallback(static function (Closure $register): void {
             $register();
         });
+        $series = self::createStub(TaskSeriesWriter::class);
         $register = new RegisterUserHandler(
             self::createStub(UserRepository::class),
             $passwordHasher,
             $transaction,
-            new CreatePersonalWorkspaceHandler($workspaces, 'TASK-', 1),
+            new CreatePersonalWorkspaceHandler(
+                $workspaces,
+                new CreateDefaultTaskSeriesWithinTransactionHandler($series, 'TASK-', 1),
+                $transaction,
+            ),
         );
 
         $this->expectException(LogicException::class);

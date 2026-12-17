@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Workspace\Infrastructure\Doctrine;
 
-use App\Task\Domain\Entity\TaskSeries;
 use App\Workspace\Domain\Entity\Workspace;
 use App\Workspace\Domain\Entity\WorkspaceMember;
 use App\Workspace\Domain\Repository\WorkspaceRepository;
@@ -27,14 +26,13 @@ final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
     }
 
     /**
-     * Stores a workspace and its first available task number.
+     * Stores the workspace before inserting the membership that references it.
      */
-    public function addPersonal(string $uuid, int $ownerUserId, string $prefix, int $digitCount): void
+    public function addPersonal(string $uuid, int $ownerUserId): void
     {
         $this->entityManager->persist(new Workspace($uuid, $ownerUserId));
         $this->entityManager->flush();
         $this->entityManager->persist(new WorkspaceMember($uuid, $ownerUserId));
-        $this->entityManager->persist(TaskSeries::createDefault($uuid, $prefix, $digitCount));
         $this->entityManager->flush();
     }
 

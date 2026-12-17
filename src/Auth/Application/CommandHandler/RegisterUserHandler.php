@@ -7,9 +7,10 @@ namespace App\Auth\Application\CommandHandler;
 use App\Auth\Application\Command\RegisterUserCommand;
 use App\Auth\Domain\Entity\User;
 use App\Auth\Domain\Exception\InvalidRegistration;
-use App\Auth\Domain\Persistence\RegistrationTransaction;
 use App\Auth\Domain\Repository\UserRepository;
 use App\Auth\Domain\Security\PasswordHasher;
+use App\Shared\Application\Port\Transaction;
+use App\Workspace\Application\Command\CreatePersonalWorkspaceCommand;
 use App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler;
 use SensitiveParameter;
 
@@ -24,7 +25,7 @@ final readonly class RegisterUserHandler
     public function __construct(
         private UserRepository $users,
         private PasswordHasher $passwordHasher,
-        private RegistrationTransaction $transaction,
+        private Transaction $transaction,
         private CreatePersonalWorkspaceHandler $createPersonalWorkspace,
     ) {
     }
@@ -46,7 +47,7 @@ final readonly class RegisterUserHandler
         $user->setPasswordHash($this->passwordHasher->hash($user, $password));
         $this->transaction->run(function () use ($user): void {
             $this->users->add($user);
-            ($this->createPersonalWorkspace)($user->persistedId());
+            ($this->createPersonalWorkspace)(new CreatePersonalWorkspaceCommand($user->persistedId()));
         });
 
         return $user;

@@ -13,9 +13,9 @@ namespace App\Workspace\Domain\Repository;
 interface WorkspaceRepository
 {
     /**
-     * Stores a workspace and initializes its task series.
+     * Stores a workspace and enrolls its owner as a member.
      */
-    public function addPersonal(string $uuid, int $ownerUserId, string $prefix, int $digitCount): void;
+    public function addPersonal(string $uuid, int $ownerUserId): void;
 
     /**
      * Lists workspaces available to the account, with its personal workspace first.

@@ -13,12 +13,12 @@ services:
             - '../src/*/Presentation/Http/Response/'
 
     App\Auth\Domain\Repository\UserRepository: '@App\Auth\Infrastructure\Doctrine\DoctrineUserRepository'
-    App\Auth\Domain\Persistence\RegistrationTransaction: '@App\Auth\Infrastructure\Doctrine\DoctrineRegistrationTransaction'
     App\Auth\Domain\Security\PasswordHasher: '@App\Auth\Infrastructure\Security\SymfonyPasswordHasher'
     auth.registration_success: '@App\Auth\Infrastructure\Security\RegistrationSuccess'
 
+    App\Shared\Application\Port\Transaction: '@App\Shared\Infrastructure\Doctrine\DoctrineTransaction'
     App\Workspace\Domain\Repository\WorkspaceRepository: '@App\Workspace\Infrastructure\Doctrine\DoctrineWorkspaceRepository'
-    App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler:
+    App\Task\Application\CommandHandler\CreateDefaultTaskSeriesWithinTransactionHandler:
         arguments:
             $prefix: '%env(TASK_KEY_PREFIX)%'
             $digitCount: '%env(int:TASK_KEY_DIGITS)%'
