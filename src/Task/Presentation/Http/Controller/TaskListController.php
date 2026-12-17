@@ -6,7 +6,7 @@ namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Pagination;
-use App\Task\Domain\Repository\TaskRepository;
+use App\Task\Application\Query\TaskQueries;
 use App\Task\Presentation\Http\Request\TaskRequest;
 use App\Task\Presentation\Http\Response\TaskResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
@@ -32,8 +32,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 )]
 final readonly class TaskListController
 {
-    /** Uses workspace-scoped storage and the shared pagination settings. */
-    public function __construct(private TaskRepository $tasks, private Pagination $pagination)
+    /** Receives the task queries and the shared HTTP pagination settings. */
+    public function __construct(private TaskQueries $tasks, private Pagination $pagination)
     {
     }
 
@@ -67,19 +67,19 @@ final readonly class TaskListController
     ): JsonResponse {
         [$offset, $limit] = $this->pagination->parameters($request);
         $series = TaskRequest::seriesFilter($request);
-        $tasks = $this->tasks->listForMember($user->persistedId(), $workspaceUuid, $offset, $limit + 1, $series);
+        $tasks = $this->tasks->list($user->persistedId(), $workspaceUuid, $offset, $limit, $series);
 
         if ($tasks === null) {
             throw new NotFoundHttpException();
         }
 
-        $links = $this->pagination->links($request, $offset, $limit, count($tasks) > $limit, [
+        $links = $this->pagination->links($request, $offset, $limit, $tasks['hasMore'], [
             'seriesUuid' => $series,
         ]);
 
         return new JsonResponse(array_map(
             TaskResponse::fromTask(...),
-            array_slice($tasks, 0, $limit),
+            $tasks['items'],
         ), headers: $links);
     }
 
@@ -107,14 +107,14 @@ final readonly class TaskListController
         Request $request,
     ): JsonResponse {
         [$offset, $limit] = $this->pagination->parameters($request);
-        $history = $this->tasks->historyForMember($user->persistedId(), $workspaceUuid, $taskUuid, $offset, $limit + 1);
+        $history = $this->tasks->history($user->persistedId(), $workspaceUuid, $taskUuid, $offset, $limit);
 
         if ($history === null) {
             throw new NotFoundHttpException();
         }
 
-        $links = $this->pagination->links($request, $offset, $limit, count($history) > $limit);
+        $links = $this->pagination->links($request, $offset, $limit, $history['hasMore']);
 
-        return new JsonResponse(array_slice($history, 0, $limit), headers: $links);
+        return new JsonResponse($history['items'], headers: $links);
     }
 }

@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Task\Infrastructure\Doctrine;
 
+use App\Task\Application\Port\TaskSeriesWriter;
 use App\Task\Domain\Entity\TaskSeries;
 use App\Task\Domain\Exception\TaskSeriesPrefixTaken;
 use App\Task\Domain\Repository\TaskSeriesRepository;
 use App\Task\Domain\TaskSeriesPrefix;
-use App\Task\Domain\ValueObject\TaskSeriesName;
 use App\Workspace\Domain\Entity\Workspace;
 use App\Workspace\Domain\Entity\WorkspaceMember;
+use Closure;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,7 +20,7 @@ use Doctrine\ORM\Query;
 /**
  * Stores workspace task series using Doctrine ORM.
  */
-final readonly class DoctrineTaskSeriesRepository implements TaskSeriesRepository
+final readonly class DoctrineTaskSeriesRepository implements TaskSeriesRepository, TaskSeriesWriter
 {
     /**
      * Uses workspace-scoped storage for listing and creation.
@@ -31,7 +32,7 @@ final readonly class DoctrineTaskSeriesRepository implements TaskSeriesRepositor
     /**
      * Lists a member's accessible series with the default first.
      *
-     * @return list<array{uuid: string, name: string, prefix: string, digitCount: int, isDefault: bool}>|null
+     * @return list<TaskSeries>|null
      */
     public function listForMember(int $userId, string $workspaceUuid): ?array
     {
@@ -47,99 +48,56 @@ final readonly class DoctrineTaskSeriesRepository implements TaskSeriesRepositor
             ->setHint(Query::HINT_REFRESH, true)
             ->getResult();
 
-        return $series === [] ? null : array_map(self::publicFields(...), $series);
+        return $series === [] ? null : $series;
     }
 
     /**
-     * Creates a series and handles a prefix collision without aborting the ORM session.
+     * Runs the owner-scoped operation and translates unique prefix violations after rollback.
      *
-     * @return array{uuid: string, name: string, prefix: string, digitCount: int, isDefault: bool}|null
+     * @param Closure(): T $operation
+     *
+     * @return T|null
+     *
+     * @template T
      */
-    public function createForOwner(
-        int $ownerId,
-        string $workspaceUuid,
-        TaskSeriesPrefix $prefix,
-        TaskSeriesName $name,
-    ): ?array {
+    public function forOwner(int $ownerId, string $workspaceUuid, Closure $operation): mixed
+    {
         try {
-            $series = $this->entityManager->wrapInTransaction(
-                function () use ($ownerId, $workspaceUuid, $prefix, $name): TaskSeries|false|null {
-                    if (!$this->lockOwnedWorkspace($ownerId, $workspaceUuid)) {
-                        return null;
-                    }
-
-                    if ($this->prefixExists($workspaceUuid, $prefix)) {
-                        return false;
-                    }
-
-                    $series = TaskSeries::create($workspaceUuid, $prefix, $name);
-                    $this->entityManager->persist($series);
-
-                    return $series;
-                },
+            return $this->entityManager->wrapInTransaction(
+                fn (): mixed => $this->lockOwnedWorkspace($ownerId, $workspaceUuid) ? $operation() : null,
             );
         } catch (UniqueConstraintViolationException $exception) {
             throw new TaskSeriesPrefixTaken('This prefix is already used in the workspace.', 0, $exception);
         }
-
-        if ($series === false) {
-            throw new TaskSeriesPrefixTaken('This prefix is already used in the workspace.');
-        }
-
-        return $series === null ? null : self::publicFields($series);
     }
 
     /**
-     * Updates the display name for a series within the owner's workspace.
-     *
-     * @return array{uuid: string, name: string, prefix: string, digitCount: int, isDefault: bool}|null
+     * Loads and locks the series within the current transaction.
      */
-    public function renameForOwner(
-        int $ownerId,
-        string $workspaceUuid,
-        string $seriesUuid,
-        TaskSeriesName $name,
-    ): ?array {
-        return $this->entityManager->wrapInTransaction(
-            function () use ($ownerId, $workspaceUuid, $seriesUuid, $name): ?array {
-                if (!$this->lockOwnedWorkspace($ownerId, $workspaceUuid)) {
-                    return null;
-                }
-
-                $series = $this->entityManager->createQuery(
-                    'SELECT s FROM ' . TaskSeries::class . ' s WHERE s.uuid = :series AND s.workspaceUuid = :workspace',
-                )
-                    ->setParameter('series', $seriesUuid)
-                    ->setParameter('workspace', $workspaceUuid)
-                    ->setHint(Query::HINT_REFRESH, true)
-                    ->setLockMode(LockMode::PESSIMISTIC_WRITE)
-                    ->getOneOrNullResult(Query::HYDRATE_OBJECT);
-
-                if ($series === null) {
-                    return null;
-                }
-
-                $series->rename($name);
-
-                return self::publicFields($series);
-            },
-        );
-    }
-
-    /**
-     * Serializes series changes for workspaces owned by the caller.
-     */
-    private function lockOwnedWorkspace(int $ownerId, string $workspaceUuid): bool
+    public function lockSeries(string $workspaceUuid, string $seriesUuid): ?TaskSeries
     {
-        $workspace = $this->entityManager->find(Workspace::class, $workspaceUuid, LockMode::PESSIMISTIC_WRITE);
+        return $this->entityManager->createQuery(
+            'SELECT s FROM ' . TaskSeries::class . ' s WHERE s.uuid = :series AND s.workspaceUuid = :workspace',
+        )
+            ->setParameter('series', $seriesUuid)
+            ->setParameter('workspace', $workspaceUuid)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getOneOrNullResult(Query::HYDRATE_OBJECT);
+    }
 
-        return $workspace !== null && $workspace->isOwnedBy($ownerId);
+    /**
+     * Schedules a new series for insertion inside the transaction.
+     */
+    public function add(TaskSeries $series): void
+    {
+        $this->entityManager->persist($series);
     }
 
     /**
      * Checks the same normalized prefix as the unique database index.
      */
-    private function prefixExists(string $workspaceUuid, TaskSeriesPrefix $prefix): bool
+    public function prefixExists(string $workspaceUuid, TaskSeriesPrefix $prefix): bool
     {
         return $this->entityManager->createQuery(
             'SELECT s.uuid FROM ' . TaskSeries::class . ' s WHERE s.workspaceUuid = :workspace '
@@ -152,18 +110,12 @@ final readonly class DoctrineTaskSeriesRepository implements TaskSeriesRepositor
     }
 
     /**
-     * Converts a series into the fields returned by the repository.
-     *
-     * @return array{uuid: string, name: string, prefix: string, digitCount: int, isDefault: bool}
+     * Serializes series changes for workspaces owned by the caller.
      */
-    private static function publicFields(TaskSeries $series): array
+    private function lockOwnedWorkspace(int $ownerId, string $workspaceUuid): bool
     {
-        return [
-            'uuid' => $series->uuid,
-            'name' => $series->name(),
-            'prefix' => $series->prefix,
-            'digitCount' => $series->digitCount,
-            'isDefault' => $series->isDefault,
-        ];
+        $workspace = $this->entityManager->find(Workspace::class, $workspaceUuid, LockMode::PESSIMISTIC_WRITE);
+
+        return $workspace !== null && $workspace->isOwnedBy($ownerId);
     }
 }

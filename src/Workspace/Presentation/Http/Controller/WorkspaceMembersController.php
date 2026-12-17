@@ -6,7 +6,8 @@ namespace App\Workspace\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Pagination;
-use App\Workspace\Domain\Repository\WorkspaceRepository;
+use App\Workspace\Application\CommandHandler\ManageWorkspaceMembersHandler;
+use App\Workspace\Application\QueryHandler\ListWorkspaceMembersHandler;
 use App\Workspace\Presentation\Http\Request\WorkspaceMemberRequest;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
@@ -35,10 +36,13 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final readonly class WorkspaceMembersController
 {
     /**
-     * Uses workspace-scoped storage to enforce ownership for membership changes.
+     * Uses the membership use cases and HTTP pagination adapter.
      */
-    public function __construct(private WorkspaceRepository $workspaces, private Pagination $pagination)
-    {
+    public function __construct(
+        private ListWorkspaceMembersHandler $listMembers,
+        private ManageWorkspaceMembersHandler $manageMembers,
+        private Pagination $pagination,
+    ) {
     }
 
     /**
@@ -73,23 +77,23 @@ final readonly class WorkspaceMembersController
     ): JsonResponse {
         [$offset, $limit] = $this->pagination->parameters($request);
         $username = WorkspaceMemberRequest::usernameFilter($request);
-        $members = $this->workspaces->listMembersForOwner(
+        $page = ($this->listMembers)(
             $user->persistedId(),
             $workspaceUuid,
             $offset,
-            $limit + 1,
+            $limit,
             $username,
         );
 
-        if ($members === null) {
+        if ($page === null) {
             throw new NotFoundHttpException();
         }
 
-        $links = $this->pagination->links($request, $offset, $limit, count($members) > $limit, [
+        $links = $this->pagination->links($request, $offset, $limit, $page['hasMore'], [
             'username' => $username,
         ]);
 
-        return new JsonResponse(array_slice($members, 0, $limit), headers: $links);
+        return new JsonResponse($page['members'], headers: $links);
     }
 
     /**
@@ -113,7 +117,7 @@ final readonly class WorkspaceMembersController
     ): Response {
         $role = WorkspaceMemberRequest::forAddition($request);
 
-        if (!$this->workspaces->addMemberForOwner($user->persistedId(), $workspaceUuid, $username, $role)) {
+        if (!$this->manageMembers->add($user->persistedId(), $workspaceUuid, $username, $role)) {
             throw new NotFoundHttpException();
         }
 
@@ -141,7 +145,7 @@ final readonly class WorkspaceMembersController
     ): Response {
         $role = WorkspaceMemberRequest::role($request);
 
-        if (!$this->workspaces->updateMemberRoleForOwner($user->persistedId(), $workspaceUuid, $username, $role)) {
+        if (!$this->manageMembers->changeRole($user->persistedId(), $workspaceUuid, $username, $role)) {
             throw new NotFoundHttpException();
         }
 
@@ -163,7 +167,7 @@ final readonly class WorkspaceMembersController
         string $workspaceUuid,
         string $username,
     ): Response {
-        if (!$this->workspaces->removeMemberForOwner($user->persistedId(), $workspaceUuid, $username)) {
+        if (!$this->manageMembers->remove($user->persistedId(), $workspaceUuid, $username)) {
             throw new NotFoundHttpException();
         }
 

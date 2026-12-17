@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
-use App\Task\Domain\Repository\TaskRepository;
+use App\Task\Application\CommandHandler\CreateTaskHandler;
+use App\Task\Application\CommandHandler\DeleteTaskHandler;
+use App\Task\Application\CommandHandler\UpdateTaskHandler;
+use App\Task\Application\Query\TaskQueries;
 use App\Task\Presentation\Http\Request\TaskRequest;
 use App\Task\Presentation\Http\Response\TaskResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
@@ -35,10 +38,10 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final readonly class TaskController
 {
     /**
-     * Uses workspace-scoped storage for every action.
+     * Receives the use case for reading an individual task.
      */
     public function __construct(
-        private TaskRepository $tasks,
+        private TaskQueries $tasks,
     ) {
     }
 
@@ -69,9 +72,10 @@ final readonly class TaskController
         string $workspaceUuid,
         Request $request,
         UrlGeneratorInterface $urls,
+        CreateTaskHandler $createTask,
     ): JsonResponse {
         $fields = TaskRequest::forCreation($request);
-        $task = $this->tasks->createForWriter(
+        $task = $createTask(
             $user->persistedId(),
             $workspaceUuid,
             $fields['title'],
@@ -113,7 +117,7 @@ final readonly class TaskController
         string $workspaceUuid,
         string $taskUuid,
     ): JsonResponse {
-        $task = $this->tasks->findForMember($user->persistedId(), $workspaceUuid, $taskUuid);
+        $task = $this->tasks->get($user->persistedId(), $workspaceUuid, $taskUuid);
 
         if ($task === null) {
             throw new NotFoundHttpException();
@@ -152,9 +156,10 @@ final readonly class TaskController
         string $workspaceUuid,
         string $taskUuid,
         Request $request,
+        UpdateTaskHandler $updateTask,
     ): JsonResponse {
         $changes = TaskRequest::forUpdate($request);
-        $task = $this->tasks->updateForWriter(
+        $task = $updateTask(
             $user->persistedId(),
             $workspaceUuid,
             $taskUuid,
@@ -183,8 +188,9 @@ final readonly class TaskController
         User $user,
         string $workspaceUuid,
         string $taskUuid,
+        DeleteTaskHandler $deleteTask,
     ): Response {
-        if (!$this->tasks->deleteForWriter($user->persistedId(), $workspaceUuid, $taskUuid)) {
+        if (!$deleteTask($user->persistedId(), $workspaceUuid, $taskUuid)) {
             throw new NotFoundHttpException();
         }
 

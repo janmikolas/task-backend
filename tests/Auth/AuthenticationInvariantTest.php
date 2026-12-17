@@ -12,9 +12,11 @@ use App\Auth\Domain\Repository\UserRepository;
 use App\Auth\Domain\Security\PasswordHasher;
 use App\Auth\Presentation\Http\Controller\LogoutController;
 use App\Auth\Presentation\Http\Response\UserResponse;
+use App\Task\Application\Query\TaskQueries;
 use App\Task\Domain\Repository\TaskRepository;
 use App\Task\Presentation\Http\Controller\TaskController;
 use App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler;
+use App\Workspace\Application\QueryHandler\ListWorkspacesHandler;
 use App\Workspace\Domain\Repository\WorkspaceRepository;
 use App\Workspace\Presentation\Http\Controller\ListWorkspacesController;
 use Closure;
@@ -81,7 +83,7 @@ final class AuthenticationInvariantTest extends TestCase
     {
         $tasks = $this->createMock(TaskRepository::class);
         $tasks->expects(self::never())->method('findForMember');
-        $controller = new TaskController($tasks);
+        $controller = new TaskController(new TaskQueries($tasks));
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('A persisted account must have an identifier.');
@@ -104,6 +106,6 @@ final class AuthenticationInvariantTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('A persisted account must have an identifier.');
 
-        (new ListWorkspacesController())(new User('new-account'), $workspaces);
+        (new ListWorkspacesController())(new User('new-account'), new ListWorkspacesHandler($workspaces));
     }
 }

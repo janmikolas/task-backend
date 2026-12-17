@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Workspace\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
-use App\Workspace\Domain\Repository\WorkspaceRepository;
+use App\Workspace\Application\QueryHandler\ListWorkspacesHandler;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -37,8 +37,8 @@ final class ListWorkspacesController
     public function __invoke(
         #[CurrentUser]
         User $user,
-        WorkspaceRepository $workspaces,
+        ListWorkspacesHandler $listWorkspaces,
     ): JsonResponse {
-        return new JsonResponse($workspaces->listForMember($user->persistedId()));
+        return new JsonResponse($listWorkspaces($user->persistedId()));
     }
 }

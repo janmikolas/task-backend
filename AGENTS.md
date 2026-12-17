@@ -5,6 +5,8 @@ This repository contains the PHP 8.5 Symfony API. It uses Doctrine ORM and Postg
 ## Architecture and style
 
 - Follow the existing `Auth`, `Workspace`, and `Task` modules in `src/`. Keep domain, application, infrastructure, and presentation concerns in their existing layers where present.
+- Have HTTP controllers call application use cases. Keep HTTP parsing and response formatting in presentation and keep application use cases independent of HTTP, Symfony, and Doctrine.
+- Define repository and persistence ports under `Domain/Repository`, `Domain/Persistence`, or `Application/Port`. Application uses the ports and infrastructure implements them. Deptrac enforces these boundaries.
 - Use four-space indentation, `declare(strict_types=1)`, PSR-4 filenames, and the repository's ECS and PHP_CodeSniffer conventions.
 - Keep `Task` and `Workspace` XML mappings in each module's `Infrastructure/Doctrine/Mapping/` directory and register the directories in `config/packages/doctrine.yaml`. Keep migrations in `migrations/`. Use explicit SQL migrations for workspace and task tables so their composite foreign keys, expression indexes, and partial indexes are preserved.
 

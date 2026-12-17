@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
+use App\Task\Application\TaskSeriesUseCases;
 use App\Task\Domain\Exception\TaskSeriesPrefixTaken;
-use App\Task\Domain\Repository\TaskSeriesRepository;
 use App\Task\Presentation\Http\Request\TaskSeriesRequest;
+use App\Task\Presentation\Http\Response\TaskSeriesResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -35,9 +36,9 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final readonly class TaskSeriesController
 {
     /**
-     * Uses workspace-scoped storage for task series.
+     * Receives the cases for listing and changing task series.
      */
-    public function __construct(private TaskSeriesRepository $series)
+    public function __construct(private TaskSeriesUseCases $series)
     {
     }
 
@@ -59,13 +60,13 @@ final readonly class TaskSeriesController
         User $user,
         string $workspaceUuid,
     ): JsonResponse {
-        $series = $this->series->listForMember($user->persistedId(), $workspaceUuid);
+        $series = $this->series->list($user->persistedId(), $workspaceUuid);
 
         if ($series === null) {
             throw new NotFoundHttpException();
         }
 
-        return new JsonResponse($series);
+        return new JsonResponse(array_map(TaskSeriesResponse::fromSeries(...), $series));
     }
 
     /**
@@ -94,7 +95,7 @@ final readonly class TaskSeriesController
         $fields = TaskSeriesRequest::forCreation($request);
 
         try {
-            $series = $this->series->createForOwner(
+            $series = $this->series->create(
                 $user->persistedId(),
                 $workspaceUuid,
                 $fields['prefix'],
@@ -110,7 +111,7 @@ final readonly class TaskSeriesController
             throw new NotFoundHttpException();
         }
 
-        return new JsonResponse($series, Response::HTTP_CREATED);
+        return new JsonResponse(TaskSeriesResponse::fromSeries($series), Response::HTTP_CREATED);
     }
 
     /**
@@ -136,7 +137,7 @@ final readonly class TaskSeriesController
         string $seriesUuid,
         Request $request,
     ): JsonResponse {
-        $series = $this->series->renameForOwner(
+        $series = $this->series->rename(
             $user->persistedId(),
             $workspaceUuid,
             $seriesUuid,
@@ -147,6 +148,6 @@ final readonly class TaskSeriesController
             throw new NotFoundHttpException();
         }
 
-        return new JsonResponse($series);
+        return new JsonResponse(TaskSeriesResponse::fromSeries($series));
     }
 }

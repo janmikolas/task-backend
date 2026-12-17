@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace App\Task\Infrastructure\Doctrine;
 
+use App\Task\Application\Port\TaskWriter;
 use App\Task\Domain\Entity\Task;
 use App\Task\Domain\Entity\TaskSeries;
 use App\Task\Domain\Repository\TaskRepository;
-use App\Task\Domain\ValueObject\TaskDescription;
-use App\Task\Domain\ValueObject\TaskTitle;
 use App\Workspace\Domain\Entity\Workspace;
 use App\Workspace\Domain\Entity\WorkspaceMember;
 use App\Workspace\Domain\WorkspaceMemberRole;
-use DateTimeImmutable;
+use Closure;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
@@ -21,9 +20,10 @@ use Doctrine\ORM\QueryBuilder;
 /**
  * Stores workspace tasks, their counters and their revisions through Doctrine ORM.
  *
+ * @phpstan-import-type TaskChange from TaskRepository
  * @phpstan-import-type TaskRevision from TaskRepository
  */
-final readonly class DoctrineTaskRepository implements TaskRepository
+final readonly class DoctrineTaskRepository implements TaskRepository, TaskWriter
 {
     /**
      * Shares one entity manager for task, series and history writes.
@@ -98,89 +98,82 @@ final readonly class DoctrineTaskRepository implements TaskRepository
     }
 
     /**
-     * Allocates a number under the series lock and commits the task and revision together.
-     */
-    public function createForWriter(
-        int $userId,
-        string $workspaceUuid,
-        TaskTitle $title,
-        TaskDescription $description,
-        ?string $seriesUuid = null,
-    ): ?Task {
-        return $this->entities->getConnection()->transactional(
-            function () use ($userId, $workspaceUuid, $title, $description, $seriesUuid): ?Task {
-                if (!$this->hasWriterAccess($userId, $workspaceUuid)) {
-                    return null;
-                }
-
-                $series = $this->lockSeries($workspaceUuid, $seriesUuid);
-
-                if ($series === null) {
-                    return null;
-                }
-
-                $task = Task::create($series, $title, $description);
-                $this->entities->persist($task);
-                $this->entities->flush();
-                $this->history->record($task, $userId, []);
-                $this->entities->flush();
-
-                return $task;
-            },
-        );
-    }
-
-    /**
-     * Locks the task while checking its version, applying changes and recording history.
+     * Keeps the workspace, series, and task locks for the operation's entire transaction.
      *
-     * @param array{title?: TaskTitle, description?: TaskDescription, done?: bool} $changes
+     * @param Closure(): T $operation
+     *
+     * @return T
+     *
+     * @template T
      */
-    public function updateForWriter(
-        int $userId,
-        string $workspaceUuid,
-        string $taskUuid,
-        array $changes,
-        ?int $expectedVersion = null,
-    ): ?Task {
-        return $this->entities->getConnection()->transactional(
-            function () use ($userId, $workspaceUuid, $taskUuid, $changes, $expectedVersion): ?Task {
-                $task = $this->lockTaskForWriter($userId, $workspaceUuid, $taskUuid);
-
-                if ($task === null) {
-                    return null;
-                }
-
-                $revision = $task->update($changes, $expectedVersion);
-
-                if ($revision !== []) {
-                    $this->history->record($task, $userId, $revision);
-                    $this->entities->flush();
-                }
-
-                return $task;
-            },
-        );
+    public function transactional(Closure $operation): mixed
+    {
+        return $this->entities->getConnection()->transactional($operation);
     }
 
     /**
-     * Marks an accessible task as deleted while keeping its history and assigned number.
+     * Flushes an added or changed task and its series counter within the transaction.
      */
-    public function deleteForWriter(int $userId, string $workspaceUuid, string $taskUuid): bool
+    public function save(Task $task): void
     {
-        return $this->entities->getConnection()->transactional(
-            function () use ($userId, $workspaceUuid, $taskUuid): bool {
-                $task = $this->lockTaskForWriter($userId, $workspaceUuid, $taskUuid);
+        $this->entities->persist($task);
+        $this->entities->flush();
+    }
 
-                if ($task === null) {
-                    return false;
-                }
+    /**
+     * Flushes the revision and the updated version of the task together.
+     *
+     * @param list<TaskChange> $changes
+     */
+    public function recordRevision(Task $task, int $userId, array $changes): void
+    {
+        $this->history->record($task, $userId, $changes);
+        $this->entities->flush();
+    }
 
-                $task->markDeleted(new DateTimeImmutable());
-                $this->entities->flush();
+    /**
+     * Authorizes and locks either the workspace default or the requested series.
+     */
+    public function lockSeriesForWriter(int $userId, string $workspaceUuid, ?string $seriesUuid): ?TaskSeries
+    {
+        if (!$this->hasWriterAccess($userId, $workspaceUuid)) {
+            return null;
+        }
 
-                return true;
-            },
+        $query = $this->entities->createQuery(
+            'SELECT s FROM ' . TaskSeries::class . ' s WHERE s.workspaceUuid = :workspace '
+            . ($seriesUuid === null ? 'AND s.isDefault = true' : 'AND s.uuid = :series'),
         );
+        $query->setParameter('workspace', $workspaceUuid);
+
+        if ($seriesUuid !== null) {
+            $query->setParameter('series', $seriesUuid);
+        }
+
+        $query->setHint(Query::HINT_REFRESH, true);
+        $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
+
+        return $query->getOneOrNullResult(Query::HYDRATE_OBJECT);
+    }
+
+    /**
+     * Authorizes and locks a task inside the current transaction.
+     */
+    public function lockTaskForWriter(int $userId, string $workspaceUuid, string $taskUuid): ?Task
+    {
+        if (!$this->hasWriterAccess($userId, $workspaceUuid)) {
+            return null;
+        }
+
+        $query = $this->entities->createQuery(
+            'SELECT t FROM ' . Task::class . ' t WHERE t.workspaceUuid = :workspace AND t.uuid = :task AND t.deletedAt IS NULL',
+        );
+        $query->setParameter('workspace', $workspaceUuid);
+        $query->setParameter('task', $taskUuid);
+        $query->setHint(Query::HINT_REFRESH, true);
+        $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
+
+        return $query->getOneOrNullResult(Query::HYDRATE_OBJECT);
     }
 
     /**
@@ -235,46 +228,5 @@ final readonly class DoctrineTaskRepository implements TaskRepository
         ], LockMode::PESSIMISTIC_READ);
 
         return $member !== null && ($workspace->isOwnedBy($userId) || $member->role() === WorkspaceMemberRole::Editor);
-    }
-
-    /**
-     * Locks either the workspace default or the requested series.
-     */
-    private function lockSeries(string $workspaceUuid, ?string $seriesUuid): ?TaskSeries
-    {
-        $query = $this->entities->createQuery(
-            'SELECT s FROM ' . TaskSeries::class . ' s WHERE s.workspaceUuid = :workspace '
-            . ($seriesUuid === null ? 'AND s.isDefault = true' : 'AND s.uuid = :series'),
-        );
-        $query->setParameter('workspace', $workspaceUuid);
-
-        if ($seriesUuid !== null) {
-            $query->setParameter('series', $seriesUuid);
-        }
-
-        $query->setHint(Query::HINT_REFRESH, true);
-        $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
-
-        return $query->getOneOrNullResult(Query::HYDRATE_OBJECT);
-    }
-
-    /**
-     * Authorizes and locks a task inside the current transaction.
-     */
-    private function lockTaskForWriter(int $userId, string $workspaceUuid, string $taskUuid): ?Task
-    {
-        if (!$this->hasWriterAccess($userId, $workspaceUuid)) {
-            return null;
-        }
-
-        $query = $this->entities->createQuery(
-            'SELECT t FROM ' . Task::class . ' t WHERE t.workspaceUuid = :workspace AND t.uuid = :task AND t.deletedAt IS NULL',
-        );
-        $query->setParameter('workspace', $workspaceUuid);
-        $query->setParameter('task', $taskUuid);
-        $query->setHint(Query::HINT_REFRESH, true);
-        $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
-
-        return $query->getOneOrNullResult(Query::HYDRATE_OBJECT);
     }
 }

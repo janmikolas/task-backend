@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Task\Domain\Repository;
 
 use App\Task\Domain\Entity\Task;
-use App\Task\Domain\ValueObject\TaskDescription;
-use App\Task\Domain\ValueObject\TaskTitle;
 
 /**
- * Stores tasks in the context of workspace membership and ownership.
+ * Reads tasks and history in the context of workspace membership.
  *
  * @phpstan-type TaskChange array{field: 'title'|'description'|'done', before: string|bool, after: string|bool}
  * @phpstan-type TaskRevision array{version: int, author: string, changedAt: string, changes: list<TaskChange>}
@@ -46,33 +44,4 @@ interface TaskRepository
         int $offset,
         int $limit,
     ): ?array;
-
-    /**
-     * Allocates a number from the selected or default series and creates the task atomically.
-     */
-    public function createForWriter(
-        int $userId,
-        string $workspaceUuid,
-        TaskTitle $title,
-        TaskDescription $description,
-        ?string $seriesUuid = null,
-    ): ?Task;
-
-    /**
-     * Applies the supplied fields to a task in the caller's workspace.
-     *
-     * @param array{title?: TaskTitle, description?: TaskDescription, done?: bool} $changes
-     */
-    public function updateForWriter(
-        int $userId,
-        string $workspaceUuid,
-        string $taskUuid,
-        array $changes,
-        ?int $expectedVersion = null,
-    ): ?Task;
-
-    /**
-     * Marks a task in the caller's workspace as deleted.
-     */
-    public function deleteForWriter(int $userId, string $workspaceUuid, string $taskUuid): bool;
 }

@@ -110,6 +110,12 @@ return static function (DeptracConfig $config): void {
     $bootstrap = Layer::withName('Project:Bootstrap')->collectors(
         ClassLikeConfig::create('^App\\Kernel$'),
     );
+    $domainPorts = Layer::withName('Project:DomainPorts')->collectors(
+        ClassLikeConfig::create('^App\\.*\\Domain\\(?:(?:Port|Persistence|Repository)\\.*|.*Repository)$'),
+    );
+    $applicationPorts = Layer::withName('Project:ApplicationPorts')->collectors(
+        ClassLikeConfig::create('^App\\.*\\Application\\(?:(?:Port|Persistence|Repository)\\.*|.*Repository)$'),
+    );
 
     /** @var array<string, Layer> $domainLayers */
     $domainLayers = [];
@@ -128,16 +134,22 @@ return static function (DeptracConfig $config): void {
 
         if (isset($components['Domain'])) {
             $domainLayers[$modulePath] = Layer::withName($layerPrefix . 'Domain')->collectors(
-                ClassLikeConfig::create(
-                    '^' . $moduleNamespace . $namespaceSeparator . 'Domain' . $namespaceSeparator . '.*$',
+                BoolConfig::create(
+                    must: [ClassLikeConfig::create(
+                        '^' . $moduleNamespace . $namespaceSeparator . 'Domain' . $namespaceSeparator . '.*$',
+                    )],
+                    mustNot: [LayerConfig::create($domainPorts)],
                 ),
             );
         }
 
         if (isset($components['Application'])) {
             $applicationLayers[$modulePath] = Layer::withName($layerPrefix . 'Application')->collectors(
-                ClassLikeConfig::create(
-                    '^' . $moduleNamespace . $namespaceSeparator . 'Application' . $namespaceSeparator . '.*$',
+                BoolConfig::create(
+                    must: [ClassLikeConfig::create(
+                        '^' . $moduleNamespace . $namespaceSeparator . 'Application' . $namespaceSeparator . '.*$',
+                    )],
+                    mustNot: [LayerConfig::create($applicationPorts)],
                 ),
             );
         }
@@ -191,7 +203,7 @@ return static function (DeptracConfig $config): void {
         array_values($httpBoundaryLayers),
         array_values($infrastructureLayers),
         array_values($presentationLayers),
-        [$bootstrap],
+        [$bootstrap, $domainPorts, $applicationPorts],
     );
 
     $unclassifiedProject = Layer::withName('Project:Unclassified')->collectors(
@@ -268,6 +280,8 @@ return static function (DeptracConfig $config): void {
 
     $allDomainLayers = array_values($domainLayers);
     $allApplicationLayers = array_values($applicationLayers);
+    $domainDependencies = [...$allDomainLayers, $domainPorts];
+    $applicationDependencies = [...$domainDependencies, ...$allApplicationLayers, $applicationPorts];
     $allLayers = array_merge(
         $projectLayers,
         [$unclassifiedProject, $openApiMetadata, $authContracts, $vendor],
@@ -278,21 +292,16 @@ return static function (DeptracConfig $config): void {
         Ruleset::forLayer($openApiMetadata),
         Ruleset::forLayer($authContracts),
         Ruleset::forLayer($vendor),
+        Ruleset::forLayer($domainPorts)->accesses(...$domainDependencies),
     ];
 
     foreach ($domainLayers as $modulePath => $domainLayer) {
-        $allowedLayers = $modulePath === 'Auth' ? [...$allDomainLayers, $authContracts] : $allDomainLayers;
+        $allowedLayers = $modulePath === 'Auth' ? [...$domainDependencies, $authContracts] : $domainDependencies;
         $rulesets[] = Ruleset::forLayer($domainLayer)->accesses(...$allowedLayers);
     }
 
-    foreach ($applicationLayers as $modulePath => $applicationLayer) {
-        $allowedLayers = $mergeLayers(
-            $allDomainLayers,
-            $allApplicationLayers,
-            $scopedLayers($modulePath, $httpBoundaryLayers),
-            [$openApiMetadata],
-        );
-        $rulesets[] = Ruleset::forLayer($applicationLayer)->accesses(...$allowedLayers);
+    foreach ([...$allApplicationLayers, $applicationPorts] as $applicationLayer) {
+        $rulesets[] = Ruleset::forLayer($applicationLayer)->accesses(...$applicationDependencies);
     }
 
     foreach ($httpBoundaryLayers as $modulePath => $httpBoundaryLayer) {
@@ -307,8 +316,7 @@ return static function (DeptracConfig $config): void {
 
     foreach ($infrastructureLayers as $modulePath => $infrastructureLayer) {
         $allowedLayers = $mergeLayers(
-            $allDomainLayers,
-            $allApplicationLayers,
+            $applicationDependencies,
             $scopedLayers($modulePath, $infrastructureLayers),
             [$vendor, $authContracts],
         );
