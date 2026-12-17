@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Workspace\Presentation\Http\Request;
 
 use App\Shared\Presentation\Http\Request\JsonRequest;
+use App\Workspace\Application\Command\AddWorkspaceMemberCommand;
+use App\Workspace\Application\Command\ChangeWorkspaceMemberRoleCommand;
 use App\Workspace\Domain\WorkspaceMemberRole;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
- * Maps membership requests to the workspace role they assign.
+ * Maps membership requests to application input.
  */
 final class WorkspaceMemberRequest
 {
@@ -29,17 +31,37 @@ final class WorkspaceMemberRequest
     }
 
     /**
-     * Uses the viewer role when adding a member without a body.
+     * Maps the account and optional role to the add-member command.
      */
-    public static function forAddition(Request $request): WorkspaceMemberRole
-    {
-        return $request->getContent() === '' ? WorkspaceMemberRole::Viewer : self::role($request);
+    public static function forAddition(
+        Request $request,
+        int $ownerId,
+        string $workspaceUuid,
+        string $username,
+    ): AddWorkspaceMemberCommand {
+        if ($request->getContent() === '') {
+            return new AddWorkspaceMemberCommand($ownerId, $workspaceUuid, $username);
+        }
+
+        return new AddWorkspaceMemberCommand($ownerId, $workspaceUuid, $username, self::readRole($request));
+    }
+
+    /**
+     * Maps the member and requested role to the role-change command.
+     */
+    public static function forRoleChange(
+        Request $request,
+        int $ownerId,
+        string $workspaceUuid,
+        string $username,
+    ): ChangeWorkspaceMemberRoleCommand {
+        return new ChangeWorkspaceMemberRoleCommand($ownerId, $workspaceUuid, $username, self::readRole($request));
     }
 
     /**
      * Reads an explicitly assignable workspace role from the JSON body.
      */
-    public static function role(Request $request): WorkspaceMemberRole
+    private static function readRole(Request $request): WorkspaceMemberRole
     {
         $fields = JsonRequest::read($request, 'Send the workspace role as application/json.');
         $value = $fields['role'] ?? null;

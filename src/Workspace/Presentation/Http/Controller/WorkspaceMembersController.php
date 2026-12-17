@@ -7,7 +7,10 @@ namespace App\Workspace\Presentation\Http\Controller;
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Attribute\CurrentAccount;
 use App\Shared\Presentation\Http\Pagination;
-use App\Workspace\Application\CommandHandler\ManageWorkspaceMembersHandler;
+use App\Workspace\Application\Command\RemoveWorkspaceMemberCommand;
+use App\Workspace\Application\CommandHandler\AddWorkspaceMemberHandler;
+use App\Workspace\Application\CommandHandler\ChangeWorkspaceMemberRoleHandler;
+use App\Workspace\Application\CommandHandler\RemoveWorkspaceMemberHandler;
 use App\Workspace\Application\QueryHandler\ListWorkspaceMembersHandler;
 use App\Workspace\Presentation\Http\Request\WorkspaceMemberRequest;
 use Nelmio\ApiDocBundle\Attribute\Security;
@@ -36,11 +39,10 @@ use Symfony\Component\Routing\Requirement\Requirement;
 final readonly class WorkspaceMembersController
 {
     /**
-     * Uses the membership use cases and HTTP pagination adapter.
+     * Receives the members query and its pagination adapter.
      */
     public function __construct(
         private ListWorkspaceMembersHandler $listMembers,
-        private ManageWorkspaceMembersHandler $manageMembers,
         private Pagination $pagination,
     ) {
     }
@@ -114,10 +116,11 @@ final readonly class WorkspaceMembersController
         string $workspaceUuid,
         string $username,
         Request $request,
+        AddWorkspaceMemberHandler $addMember,
     ): Response {
-        $role = WorkspaceMemberRequest::forAddition($request);
+        $command = WorkspaceMemberRequest::forAddition($request, $user->persistedId(), $workspaceUuid, $username);
 
-        if (!$this->manageMembers->add($user->persistedId(), $workspaceUuid, $username, $role)) {
+        if (!$addMember($command)) {
             throw new NotFoundHttpException();
         }
 
@@ -142,10 +145,11 @@ final readonly class WorkspaceMembersController
         string $workspaceUuid,
         string $username,
         Request $request,
+        ChangeWorkspaceMemberRoleHandler $changeMemberRole,
     ): Response {
-        $role = WorkspaceMemberRequest::role($request);
+        $command = WorkspaceMemberRequest::forRoleChange($request, $user->persistedId(), $workspaceUuid, $username);
 
-        if (!$this->manageMembers->changeRole($user->persistedId(), $workspaceUuid, $username, $role)) {
+        if (!$changeMemberRole($command)) {
             throw new NotFoundHttpException();
         }
 
@@ -166,8 +170,11 @@ final readonly class WorkspaceMembersController
         User $user,
         string $workspaceUuid,
         string $username,
+        RemoveWorkspaceMemberHandler $removeMember,
     ): Response {
-        if (!$this->manageMembers->remove($user->persistedId(), $workspaceUuid, $username)) {
+        $command = new RemoveWorkspaceMemberCommand($user->persistedId(), $workspaceUuid, $username);
+
+        if (!$removeMember($command)) {
             throw new NotFoundHttpException();
         }
 
