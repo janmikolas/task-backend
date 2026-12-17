@@ -21,6 +21,12 @@ final class WorkspaceMember
     ) {
     }
 
+    /** Checks whether the membership covers the account in the given workspace. */
+    public function belongsTo(string $workspaceUuid, int $userId): bool
+    {
+        return $this->userId === $userId && strcasecmp($this->workspaceUuid, $workspaceUuid) === 0;
+    }
+
     /**
      * Returns the role assigned to the membership.
      */

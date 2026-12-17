@@ -10,7 +10,6 @@ use App\Task\Domain\Entity\TaskSeries;
 use App\Task\Domain\Repository\TaskRepository;
 use App\Workspace\Domain\Entity\Workspace;
 use App\Workspace\Domain\Entity\WorkspaceMember;
-use App\Workspace\Domain\WorkspaceMemberRole;
 use Closure;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -227,6 +226,6 @@ final readonly class DoctrineTaskRepository implements TaskRepository, TaskWrite
             'userId' => $userId,
         ], LockMode::PESSIMISTIC_READ);
 
-        return $member !== null && ($workspace->isOwnedBy($userId) || $member->role() === WorkspaceMemberRole::Editor);
+        return $workspace->allowsTaskWrites($userId, $member);
     }
 }
