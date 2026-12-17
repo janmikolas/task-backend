@@ -78,7 +78,7 @@
             "@php bin/console cache:warmup @no_additional_args",
             "phpstan analyse --debug --no-progress"
         ],
-        "deptrac": "deptrac analyse --config-file=deptrac.php",
+        "deptrac": "deptrac analyse --config-file=deptrac.php --report-uncovered --fail-on-uncovered",
         "doctrine:validate": "@php bin/console doctrine:schema:validate",
         "check:static": [
             "@phplint",
