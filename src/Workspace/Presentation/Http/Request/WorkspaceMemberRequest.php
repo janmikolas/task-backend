@@ -14,6 +14,20 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  */
 final class WorkspaceMemberRequest
 {
+    public const string USERNAME_PATTERN = '[a-zA-Z0-9._-]{3,30}';
+
+    /** Reads an optional exact username to filter the member list. */
+    public static function usernameFilter(Request $request): ?string
+    {
+        $username = $request->query->has('username') ? $request->query->getString('username') : null;
+
+        if ($username !== null && preg_match('/\A' . self::USERNAME_PATTERN . '\z/', $username) !== 1) {
+            throw new BadRequestHttpException('Select a member by their registered username.');
+        }
+
+        return $username;
+    }
+
     /**
      * Uses the viewer role when adding a member without a body.
      */

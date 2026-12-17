@@ -39,13 +39,21 @@ final readonly class DoctrineTaskRepository implements TaskRepository
      *
      * @return list<Task>|null
      */
-    public function listForMember(int $userId, string $workspaceUuid, ?string $seriesUuid = null): ?array
-    {
+    public function listForMember(
+        int $userId,
+        string $workspaceUuid,
+        int $offset,
+        int $limit,
+        ?string $seriesUuid = null,
+    ): ?array {
         $query = $this->readableTasks($userId, $workspaceUuid)
             ->innerJoin(TaskSeries::class, 's', 'WITH', 's.uuid = t.seriesUuid AND s.workspaceUuid = t.workspaceUuid')
             ->orderBy('s.isDefault', 'DESC')
             ->addOrderBy('s.prefix', 'ASC')
-            ->addOrderBy('t.taskNumber', 'ASC');
+            ->addOrderBy('t.taskNumber', 'ASC')
+            ->addOrderBy('t.uuid', 'ASC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit);
 
         if ($seriesUuid !== null) {
             $query->andWhere('s.uuid = :series')->setParameter('series', $seriesUuid);
@@ -79,9 +87,14 @@ final readonly class DoctrineTaskRepository implements TaskRepository
      *
      * @return list<TaskRevision>|null
      */
-    public function historyForMember(int $userId, string $workspaceUuid, string $taskUuid): ?array
-    {
-        return $this->history->listForMember($userId, $workspaceUuid, $taskUuid);
+    public function historyForMember(
+        int $userId,
+        string $workspaceUuid,
+        string $taskUuid,
+        int $offset,
+        int $limit,
+    ): ?array {
+        return $this->history->listForMember($userId, $workspaceUuid, $taskUuid, $offset, $limit);
     }
 
     /**

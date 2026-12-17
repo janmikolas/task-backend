@@ -211,6 +211,15 @@
                         }
                     },
                     {
+                        "$ref": "#/components/parameters/PageOffset"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageNumber"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageLimit"
+                    },
+                    {
                         "name": "workspaceUuid",
                         "in": "path",
                         "required": true,
@@ -222,7 +231,12 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Tasks in the workspace.",
+                        "description": "A page of tasks in the workspace.",
+                        "headers": {
+                            "Link": {
+                                "$ref": "#/components/headers/PageLinks"
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -509,6 +523,15 @@
                 "operationId": "get_api_workspace_tasks_history",
                 "parameters": [
                     {
+                        "$ref": "#/components/parameters/PageOffset"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageNumber"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageLimit"
+                    },
+                    {
                         "name": "workspaceUuid",
                         "in": "path",
                         "required": true,
@@ -529,7 +552,12 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Saved task revisions, newest first.",
+                        "description": "A page of saved task revisions, newest first.",
+                        "headers": {
+                            "Link": {
+                                "$ref": "#/components/headers/PageLinks"
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -540,6 +568,9 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
                     },
                     "401": {
                         "$ref": "#/components/responses/Unauthorized"
@@ -770,6 +801,24 @@
                 "operationId": "get_api_workspace_members_list",
                 "parameters": [
                     {
+                        "$ref": "#/components/parameters/PageOffset"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageNumber"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PageLimit"
+                    },
+                    {
+                        "name": "username",
+                        "in": "query",
+                        "description": "Filter the member list to one exact registered username.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9._-]{3,30}$"
+                        }
+                    },
+                    {
                         "name": "workspaceUuid",
                         "in": "path",
                         "required": true,
@@ -781,7 +830,12 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Workspace members.",
+                        "description": "A page of workspace members.",
+                        "headers": {
+                            "Link": {
+                                "$ref": "#/components/headers/PageLinks"
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -792,6 +846,9 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
                     },
                     "401": {
                         "$ref": "#/components/responses/Unauthorized"
@@ -1364,6 +1421,36 @@
                 }
             }
         },
+        "parameters": {
+            "PageOffset": {
+                "name": "offset",
+                "in": "query",
+                "description": "Number of records to skip. Use page as an alternative.",
+                "schema": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0
+                }
+            },
+            "PageNumber": {
+                "name": "page",
+                "in": "query",
+                "description": "One-based page number. Use offset as an alternative.",
+                "schema": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "PageLimit": {
+                "name": "limit",
+                "in": "query",
+                "description": "Maximum records per page. The default is 20 and the maximum is 100 unless overridden by server configuration.",
+                "schema": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
         "headers": {
             "SessionCookie": {
                 "description": "The HttpOnly Task authentication cookie.",
@@ -1376,6 +1463,12 @@
                 "schema": {
                     "type": "string",
                     "example": "\"1\""
+                }
+            },
+            "PageLinks": {
+                "description": "Relative URLs for the next and previous pages, when available, with link relations next and prev.",
+                "schema": {
+                    "type": "string"
                 }
             }
         },

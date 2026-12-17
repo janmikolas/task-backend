@@ -21,7 +21,13 @@ interface TaskRepository
      *
      * @return list<Task>|null
      */
-    public function listForMember(int $userId, string $workspaceUuid, ?string $seriesUuid = null): ?array;
+    public function listForMember(
+        int $userId,
+        string $workspaceUuid,
+        int $offset,
+        int $limit,
+        ?string $seriesUuid = null,
+    ): ?array;
 
     /**
      * Finds a task in the caller's workspace.
@@ -33,7 +39,13 @@ interface TaskRepository
      *
      * @return list<TaskRevision>|null
      */
-    public function historyForMember(int $userId, string $workspaceUuid, string $taskUuid): ?array;
+    public function historyForMember(
+        int $userId,
+        string $workspaceUuid,
+        string $taskUuid,
+        int $offset,
+        int $limit,
+    ): ?array;
 
     /**
      * Allocates a number from the selected or default series and creates the task atomically.

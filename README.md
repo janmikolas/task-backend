@@ -34,6 +34,8 @@ Registration creates a user, an owned workspace, and the default task series in 
 
 Task detail and update responses carry a quoted version in `ETag`. Clients submit that version in `If-Match` when editing. A stale version returns `412 Precondition Failed`. Task history records revisions, including their author, timestamp, and changed fields. [OpenAPI reference](public/openapi.json) · [Database schema](https://github.com/janmikolas/task/blob/main/docs/database-schema.md)
 
+Task lists, task history, and workspace members accept `limit` with either a zero-based `offset` or a one-based `page`. Responses contain a JSON array, with available `prev` and `next` URLs in the `Link` header. The default size is `TASK_PAGE_SIZE=20` and the maximum is `TASK_MAX_PAGE_SIZE=100`. Set these in `.env.local` for a standalone backend.
+
 ## Tests and checks
 
 ```sh

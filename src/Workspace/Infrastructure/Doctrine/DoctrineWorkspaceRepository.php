@@ -68,9 +68,14 @@ final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
      *
      * @return list<array{username: string, role: 'owner'|'viewer'|'editor'}>|null
      */
-    public function listMembersForOwner(int $ownerId, string $workspaceUuid): ?array
-    {
-        $members = $this->entityManager->createQuery(<<<'DQL'
+    public function listMembersForOwner(
+        int $ownerId,
+        string $workspaceUuid,
+        int $offset,
+        int $limit,
+        ?string $username = null,
+    ): ?array {
+        $dql = <<<'DQL'
             SELECT u.username,
                 CASE
                     WHEN w.ownerUserId = m.userId THEN 'owner'
@@ -82,13 +87,28 @@ final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
             JOIN App\Workspace\Domain\Entity\Workspace w ON w.uuid = m.workspaceUuid
             JOIN App\Auth\Domain\Entity\User u ON u.id = m.userId
             WHERE w.uuid = :workspace AND w.ownerUserId = :owner
-            ORDER BY ownerFirst DESC, u.username
-            DQL)
+            DQL;
+
+        $filter = $username === null ? '' : ' AND u.username = :username';
+        $query = $this->entityManager->createQuery($dql . $filter . ' ORDER BY ownerFirst DESC, u.username, u.id')
             ->setParameter('workspace', $workspaceUuid)
             ->setParameter('owner', $ownerId)
-            ->getResult();
+            ->setFirstResult($offset)
+            ->setMaxResults($limit);
 
-        return $members === [] ? null : $members;
+        if ($username !== null) {
+            $query->setParameter('username', $username);
+        }
+
+        $members = $query->getResult();
+
+        if ($members !== []) {
+            return $members;
+        }
+
+        $workspace = $this->entityManager->find(Workspace::class, $workspaceUuid);
+
+        return $workspace !== null && $workspace->isOwnedBy($ownerId) ? [] : null;
     }
 
     /**

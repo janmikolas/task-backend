@@ -28,7 +28,13 @@ interface WorkspaceRepository
      *
      * @return list<array{username: string, role: 'owner'|'viewer'|'editor'}>|null
      */
-    public function listMembersForOwner(int $ownerId, string $workspaceUuid): ?array;
+    public function listMembersForOwner(
+        int $ownerId,
+        string $workspaceUuid,
+        int $offset,
+        int $limit,
+        ?string $username = null,
+    ): ?array;
 
     /**
      * Enrolls a registered account in the owner's workspace.

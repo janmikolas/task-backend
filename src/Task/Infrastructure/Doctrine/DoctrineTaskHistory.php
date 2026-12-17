@@ -38,8 +38,13 @@ final readonly class DoctrineTaskHistory
      *
      * @return list<TaskRevisionData>|null
      */
-    public function listForMember(int $userId, string $workspaceUuid, string $taskUuid): ?array
-    {
+    public function listForMember(
+        int $userId,
+        string $workspaceUuid,
+        string $taskUuid,
+        int $offset,
+        int $limit,
+    ): ?array {
         $parameters = [
             'workspace' => $workspaceUuid,
             'task' => $taskUuid,
@@ -48,7 +53,7 @@ final readonly class DoctrineTaskHistory
         $revisions = $this->entityManager->createQuery(
             'SELECT r FROM ' . TaskRevision::class . ' r WHERE r.taskUuid = :task '
             . 'AND EXISTS (' . self::ACCESSIBLE_TASK . ') ORDER BY r.version DESC',
-        )->setParameters($parameters)->getResult();
+        )->setParameters($parameters)->setFirstResult($offset)->setMaxResults($limit)->getResult();
 
         if ($revisions !== []) {
             return array_map(self::publicFields(...), $revisions);

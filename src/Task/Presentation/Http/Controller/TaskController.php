@@ -43,41 +43,6 @@ final readonly class TaskController
     }
 
     /**
-     * Returns tasks from an accessible workspace in series and number order.
-     */
-    #[Route('', name: 'list', methods: [Request::METHOD_GET])]
-    #[OA\Get(summary: 'List workspace tasks', tags: ['Tasks'])]
-    #[Security(name: 'sessionCookie')]
-    #[OA\Parameter(
-        name: 'seriesUuid',
-        description: 'Filter tasks to one workspace series. Omit to list tasks from all series.',
-        in: 'query',
-        schema: new OA\Schema(type: 'string', format: 'uuid'),
-    )]
-    #[OA\Response(
-        response: Response::HTTP_OK,
-        description: 'Tasks in the workspace.',
-        content: new OA\JsonContent(type: 'array', items: new OA\Items(ref: '#/components/schemas/Task')),
-    )]
-    #[OA\Response(response: Response::HTTP_BAD_REQUEST, ref: '#/components/responses/BadRequest')]
-    #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
-    #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
-    public function list(
-        #[CurrentUser]
-        User $user,
-        string $workspaceUuid,
-        Request $request,
-    ): JsonResponse {
-        $tasks = $this->tasks->listForMember($user->persistedId(), $workspaceUuid, TaskRequest::seriesFilter($request));
-
-        if ($tasks === null) {
-            throw new NotFoundHttpException();
-        }
-
-        return new JsonResponse(array_map(TaskResponse::fromTask(...), $tasks));
-    }
-
-    /**
      * Creates a task with the next key from its selected or default series.
      */
     #[Route('', name: 'create', methods: [Request::METHOD_POST])]
@@ -155,37 +120,6 @@ final readonly class TaskController
         }
 
         return TaskResponse::withVersion($task);
-    }
-
-    /**
-     * Returns the recorded history of a workspace task.
-     */
-    #[Route('/{taskUuid}/history', name: 'history', methods: [Request::METHOD_GET])]
-    #[OA\Get(summary: 'Get the history of a workspace task', tags: ['Tasks'])]
-    #[Security(name: 'sessionCookie')]
-    #[OA\Response(
-        response: Response::HTTP_OK,
-        description: 'Saved task revisions, newest first.',
-        content: new OA\JsonContent(
-            type: 'array',
-            items: new OA\Items(ref: '#/components/schemas/TaskRevision'),
-        ),
-    )]
-    #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
-    #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
-    public function history(
-        #[CurrentUser]
-        User $user,
-        string $workspaceUuid,
-        string $taskUuid,
-    ): JsonResponse {
-        $history = $this->tasks->historyForMember($user->persistedId(), $workspaceUuid, $taskUuid);
-
-        if ($history === null) {
-            throw new NotFoundHttpException();
-        }
-
-        return new JsonResponse($history);
     }
 
     /**

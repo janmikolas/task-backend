@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Workspace\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
+use App\Shared\Presentation\Http\Pagination;
 use App\Workspace\Domain\Repository\WorkspaceRepository;
 use App\Workspace\Presentation\Http\Request\WorkspaceMemberRequest;
 use Nelmio\ApiDocBundle\Attribute\Security;
@@ -27,7 +28,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
     name: 'api_workspace_members_',
     requirements: [
         'workspaceUuid' => Requirement::UUID,
-        'username' => '[a-zA-Z0-9._-]{3,30}',
+        'username' => WorkspaceMemberRequest::USERNAME_PATTERN,
     ],
     format: 'json',
 )]
@@ -36,35 +37,59 @@ final readonly class WorkspaceMembersController
     /**
      * Uses workspace-scoped storage to enforce ownership for membership changes.
      */
-    public function __construct(private WorkspaceRepository $workspaces)
+    public function __construct(private WorkspaceRepository $workspaces, private Pagination $pagination)
     {
     }
 
     /**
-     * Lists the owner and everyone they have added to their workspace.
+     * Lists workspace members with the owner first and other accounts in username order.
      */
     #[Route('', name: 'list', methods: [Request::METHOD_GET])]
     #[OA\Get(summary: 'List members of an owned workspace', tags: ['Workspaces'])]
     #[Security(name: 'sessionCookie')]
+    #[OA\Parameter(ref: '#/components/parameters/PageOffset')]
+    #[OA\Parameter(ref: '#/components/parameters/PageNumber')]
+    #[OA\Parameter(ref: '#/components/parameters/PageLimit')]
+    #[OA\Parameter(
+        name: 'username',
+        description: 'Filter the member list to one exact registered username.',
+        in: 'query',
+        schema: new OA\Schema(type: 'string', pattern: '^' . WorkspaceMemberRequest::USERNAME_PATTERN . '$'),
+    )]
     #[OA\Response(
         response: Response::HTTP_OK,
-        description: 'Workspace members.',
+        description: 'A page of workspace members.',
+        headers: [new OA\Header(header: 'Link', ref: '#/components/headers/PageLinks')],
         content: new OA\JsonContent(type: 'array', items: new OA\Items(ref: '#/components/schemas/WorkspaceMember')),
     )]
+    #[OA\Response(response: Response::HTTP_BAD_REQUEST, ref: '#/components/responses/BadRequest')]
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/WorkspaceMemberNotFound')]
     public function list(
         #[CurrentUser]
         User $user,
         string $workspaceUuid,
+        Request $request,
     ): JsonResponse {
-        $members = $this->workspaces->listMembersForOwner($user->persistedId(), $workspaceUuid);
+        [$offset, $limit] = $this->pagination->parameters($request);
+        $username = WorkspaceMemberRequest::usernameFilter($request);
+        $members = $this->workspaces->listMembersForOwner(
+            $user->persistedId(),
+            $workspaceUuid,
+            $offset,
+            $limit + 1,
+            $username,
+        );
 
         if ($members === null) {
             throw new NotFoundHttpException();
         }
 
-        return new JsonResponse($members);
+        $links = $this->pagination->links($request, $offset, $limit, count($members) > $limit, [
+            'username' => $username,
+        ]);
+
+        return new JsonResponse(array_slice($members, 0, $limit), headers: $links);
     }
 
     /**

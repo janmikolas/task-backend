@@ -20,6 +20,25 @@ nelmio_api_doc:
                 TaskVersion:
                     description: The quoted current task version.
                     schema: { type: string, example: '"1"' }
+                PageLinks:
+                    description: Relative URLs for the next and previous pages, when available, with link relations next and prev.
+                    schema: { type: string }
+            parameters:
+                PageOffset:
+                    name: offset
+                    in: query
+                    description: Number of records to skip. Use page as an alternative.
+                    schema: { type: integer, minimum: 0, default: 0 }
+                PageNumber:
+                    name: page
+                    in: query
+                    description: One-based page number. Use offset as an alternative.
+                    schema: { type: integer, minimum: 1 }
+                PageLimit:
+                    name: limit
+                    in: query
+                    description: Maximum records per page. The default is 20 and the maximum is 100 unless overridden by server configuration.
+                    schema: { type: integer, minimum: 1 }
             schemas:
                 Credentials:
                     type: object
