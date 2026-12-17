@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Request;
 
 use App\Shared\Presentation\Http\Request\JsonRequest;
+use App\Task\Application\Command\CreateTaskSeriesCommand;
+use App\Task\Application\Command\RenameTaskSeriesCommand;
 use App\Task\Domain\TaskSeriesPrefix;
 use App\Task\Domain\ValueObject\TaskSeriesName;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,11 +20,9 @@ final class TaskSeriesRequest
     private const string JSON_REQUIRED = 'Send the task series as application/json.';
 
     /**
-     * Reads creation fields and derives a display name when the name is omitted.
-     *
-     * @return array{prefix: TaskSeriesPrefix, name: TaskSeriesName}
+     * Maps the prefix and optional display name to the creation command.
      */
-    public static function forCreation(Request $request): array
+    public static function forCreation(Request $request, int $ownerId, string $workspaceUuid): CreateTaskSeriesCommand
     {
         $fields = JsonRequest::read($request, self::JSON_REQUIRED);
         $allowedFields = [
@@ -36,29 +36,37 @@ final class TaskSeriesRequest
 
         $code = $fields['prefix'] ?? null;
         $prefix = new TaskSeriesPrefix(is_string($code) ? $code : '');
-        $name = array_key_exists('name', $fields)
-            ? $fields['name']
-            : TaskSeriesPrefix::defaultName($prefix->value());
+        $name = array_key_exists('name', $fields) ? self::readName($fields['name']) : null;
 
-        return [
-            'prefix' => $prefix,
-            'name' => new TaskSeriesName(is_string($name) ? $name : ''),
-        ];
+        return new CreateTaskSeriesCommand($ownerId, $workspaceUuid, $prefix, $name);
     }
 
     /**
-     * Reads the required display name for a rename.
+     * Maps the required display name to the rename command.
      */
-    public static function forRename(Request $request): TaskSeriesName
-    {
+    public static function forRename(
+        Request $request,
+        int $ownerId,
+        string $workspaceUuid,
+        string $seriesUuid,
+    ): RenameTaskSeriesCommand {
         $fields = JsonRequest::read($request, self::JSON_REQUIRED);
 
         if (count($fields) !== 1) {
             throw new BadRequestHttpException('Supply the task series name.');
         }
 
-        $name = $fields['name'] ?? null;
+        return new RenameTaskSeriesCommand(
+            $ownerId,
+            $workspaceUuid,
+            $seriesUuid,
+            self::readName($fields['name'] ?? null),
+        );
+    }
 
-        return new TaskSeriesName(is_string($name) ? $name : '');
+    /** Maps a supplied label to a validated domain name. */
+    private static function readName(mixed $value): TaskSeriesName
+    {
+        return new TaskSeriesName(is_string($value) ? $value : '');
     }
 }

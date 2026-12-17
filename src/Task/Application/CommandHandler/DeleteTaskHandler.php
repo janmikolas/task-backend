@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Task\Application\CommandHandler;
 
+use App\Task\Application\Command\DeleteTaskCommand;
 use App\Task\Application\Port\TaskWriter;
 use DateTimeImmutable;
 
@@ -18,21 +19,19 @@ final readonly class DeleteTaskHandler
     }
 
     /** Marks an accessible task as deleted while holding its lock. */
-    public function __invoke(int $userId, string $workspaceUuid, string $taskUuid): bool
+    public function __invoke(DeleteTaskCommand $command): bool
     {
-        return $this->tasks->transactional(
-            function () use ($userId, $workspaceUuid, $taskUuid): bool {
-                $task = $this->tasks->lockTaskForWriter($userId, $workspaceUuid, $taskUuid);
+        return $this->tasks->transactional(function () use ($command): bool {
+            $task = $this->tasks->lockTaskForWriter($command->userId, $command->workspaceUuid, $command->taskUuid);
 
-                if ($task === null) {
-                    return false;
-                }
+            if ($task === null) {
+                return false;
+            }
 
-                $task->markDeleted(new DateTimeImmutable());
-                $this->tasks->save($task);
+            $task->markDeleted(new DateTimeImmutable());
+            $this->tasks->save($task);
 
-                return true;
-            },
-        );
+            return true;
+        });
     }
 }

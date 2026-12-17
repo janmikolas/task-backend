@@ -6,6 +6,7 @@ namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Attribute\CurrentAccount;
+use App\Task\Application\Command\DeleteTaskCommand;
 use App\Task\Application\CommandHandler\CreateTaskHandler;
 use App\Task\Application\CommandHandler\DeleteTaskHandler;
 use App\Task\Application\CommandHandler\UpdateTaskHandler;
@@ -84,14 +85,7 @@ final readonly class TaskController
         $userId = $user->persistedId();
         self::enforceRateLimit($taskCreationLimiter, $userId);
 
-        $fields = TaskRequest::forCreation($request);
-        $task = $createTask(
-            $userId,
-            $workspaceUuid,
-            $fields['title'],
-            $fields['description'],
-            $fields['seriesUuid'],
-        );
+        $task = $createTask(TaskRequest::forCreation($request, $userId, $workspaceUuid));
 
         if ($task === null) {
             throw new NotFoundHttpException();
@@ -210,7 +204,9 @@ final readonly class TaskController
         $userId = $user->persistedId();
         self::enforceRateLimit($taskDeletionLimiter, $userId);
 
-        if (!$deleteTask($userId, $workspaceUuid, $taskUuid)) {
+        $command = new DeleteTaskCommand($userId, $workspaceUuid, $taskUuid);
+
+        if (!$deleteTask($command)) {
             throw new NotFoundHttpException();
         }
 

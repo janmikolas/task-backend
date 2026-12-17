@@ -6,7 +6,9 @@ namespace App\Task\Presentation\Http\Controller;
 
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Attribute\CurrentAccount;
-use App\Task\Application\TaskSeriesUseCases;
+use App\Task\Application\CommandHandler\CreateTaskSeriesHandler;
+use App\Task\Application\CommandHandler\RenameTaskSeriesHandler;
+use App\Task\Application\QueryHandler\ListTaskSeriesHandler;
 use App\Task\Domain\Exception\TaskSeriesPrefixTaken;
 use App\Task\Presentation\Http\Request\TaskSeriesRequest;
 use App\Task\Presentation\Http\Response\TaskSeriesResponse;
@@ -36,13 +38,6 @@ use Symfony\Component\Routing\Requirement\Requirement;
 final readonly class TaskSeriesController
 {
     /**
-     * Receives the cases for listing and changing task series.
-     */
-    public function __construct(private TaskSeriesUseCases $series)
-    {
-    }
-
-    /**
      * Lists the series available to a workspace member.
      */
     #[Route('', name: 'list', methods: [Request::METHOD_GET])]
@@ -59,8 +54,9 @@ final readonly class TaskSeriesController
         #[CurrentAccount]
         User $user,
         string $workspaceUuid,
+        ListTaskSeriesHandler $listSeries,
     ): JsonResponse {
-        $series = $this->series->list($user->persistedId(), $workspaceUuid);
+        $series = $listSeries($user->persistedId(), $workspaceUuid);
 
         if ($series === null) {
             throw new NotFoundHttpException();
@@ -91,16 +87,12 @@ final readonly class TaskSeriesController
         User $user,
         string $workspaceUuid,
         Request $request,
+        CreateTaskSeriesHandler $createSeries,
     ): JsonResponse {
-        $fields = TaskSeriesRequest::forCreation($request);
+        $command = TaskSeriesRequest::forCreation($request, $user->persistedId(), $workspaceUuid);
 
         try {
-            $series = $this->series->create(
-                $user->persistedId(),
-                $workspaceUuid,
-                $fields['prefix'],
-                $fields['name'],
-            );
+            $series = $createSeries($command);
         } catch (TaskSeriesPrefixTaken $exception) {
             return new JsonResponse([
                 'message' => $exception->getMessage(),
@@ -136,13 +128,10 @@ final readonly class TaskSeriesController
         string $workspaceUuid,
         string $seriesUuid,
         Request $request,
+        RenameTaskSeriesHandler $renameSeries,
     ): JsonResponse {
-        $series = $this->series->rename(
-            $user->persistedId(),
-            $workspaceUuid,
-            $seriesUuid,
-            TaskSeriesRequest::forRename($request),
-        );
+        $command = TaskSeriesRequest::forRename($request, $user->persistedId(), $workspaceUuid, $seriesUuid);
+        $series = $renameSeries($command);
 
         if ($series === null) {
             throw new NotFoundHttpException();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Request;
 
 use App\Shared\Presentation\Http\Request\JsonRequest;
+use App\Task\Application\Command\CreateTaskCommand;
 use App\Task\Application\Command\UpdateTaskCommand;
 use App\Task\Domain\Exception\InvalidTaskField;
 use App\Task\Domain\Exception\TaskFieldErrorCode;
@@ -38,11 +39,9 @@ final class TaskRequest
     }
 
     /**
-     * Reads creation fields and defaults an omitted description to an empty string.
-     *
-     * @return array{title: TaskTitle, description: TaskDescription, seriesUuid: string|null}
+     * Maps the workspace and initial task fields to the application command.
      */
-    public static function forCreation(Request $request): array
+    public static function forCreation(Request $request, int $userId, string $workspaceUuid): CreateTaskCommand
     {
         $fields = JsonRequest::read($request, self::JSON_REQUIRED);
         $unknownFields = array_diff_key($fields, [
@@ -62,12 +61,16 @@ final class TaskRequest
             throw new BadRequestHttpException('Select a task series by its UUID.');
         }
 
-        return [
-            'title' => self::readTitle($fields['title'] ?? null),
-            'description' => array_key_exists('description', $fields)
-                ? self::readDescription($fields['description']) : new TaskDescription(''),
-            'seriesUuid' => $seriesUuid,
-        ];
+        $title = self::readTitle($fields['title'] ?? null);
+        $description = array_key_exists('description', $fields) ? self::readDescription($fields['description']) : null;
+
+        return new CreateTaskCommand(
+            userId: $userId,
+            workspaceUuid: $workspaceUuid,
+            title: $title,
+            description: $description,
+            seriesUuid: $seriesUuid,
+        );
     }
 
     /**

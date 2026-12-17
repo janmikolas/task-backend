@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Task\Application\CommandHandler;
 
+use App\Task\Application\Command\CreateTaskCommand;
 use App\Task\Application\Port\TaskWriter;
 use App\Task\Domain\Entity\Task;
-use App\Task\Domain\ValueObject\TaskDescription;
-use App\Task\Domain\ValueObject\TaskTitle;
 
 /**
  * Creates a task and records its initial revision.
@@ -20,27 +19,24 @@ final readonly class CreateTaskHandler
     }
 
     /** Allocates the task number and saves the task and initial revision together. */
-    public function __invoke(
-        int $userId,
-        string $workspaceUuid,
-        TaskTitle $title,
-        TaskDescription $description,
-        ?string $seriesUuid = null,
-    ): ?Task {
-        return $this->tasks->transactional(
-            function () use ($userId, $workspaceUuid, $title, $description, $seriesUuid): ?Task {
-                $series = $this->tasks->lockSeriesForWriter($userId, $workspaceUuid, $seriesUuid);
+    public function __invoke(CreateTaskCommand $command): ?Task
+    {
+        return $this->tasks->transactional(function () use ($command): ?Task {
+            $series = $this->tasks->lockSeriesForWriter(
+                $command->userId,
+                $command->workspaceUuid,
+                $command->seriesUuid,
+            );
 
-                if ($series === null) {
-                    return null;
-                }
+            if ($series === null) {
+                return null;
+            }
 
-                $task = Task::create($series, $title, $description);
-                $this->tasks->save($task);
-                $this->tasks->recordRevision($task, $userId, []);
+            $task = Task::create($series, $command->title, $command->description);
+            $this->tasks->save($task);
+            $this->tasks->recordRevision($task, $command->userId, []);
 
-                return $task;
-            },
-        );
+            return $task;
+        });
     }
 }
