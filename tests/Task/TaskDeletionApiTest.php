@@ -39,6 +39,8 @@ final class TaskDeletionApiTest extends ApiTestCase
 
         $this->client->jsonRequest('PATCH', $taskPath, [
             'title' => 'Reviewed ticket',
+        ], [
+            'HTTP_IF_MATCH' => '"1"',
         ]);
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('ETag', '"2"');
@@ -68,6 +70,10 @@ final class TaskDeletionApiTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->client->jsonRequest('PATCH', $taskPath, [
             'done' => true,
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->client->jsonRequest('PATCH', $taskPath, [
+            'title' => 'Renamed after deletion',
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->client->request('DELETE', $taskPath);

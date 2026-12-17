@@ -8,6 +8,7 @@ use App\Auth\Domain\Entity\User;
 use App\Task\Application\CommandHandler\CreateTaskHandler;
 use App\Task\Application\CommandHandler\DeleteTaskHandler;
 use App\Task\Application\CommandHandler\UpdateTaskHandler;
+use App\Task\Application\Exception\TaskVersionRequired;
 use App\Task\Application\Query\TaskQueries;
 use App\Task\Presentation\Http\Request\TaskRequest;
 use App\Task\Presentation\Http\Response\TaskResponse;
@@ -135,7 +136,7 @@ final readonly class TaskController
     #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UpdateTask'))]
     #[OA\Parameter(
         name: 'If-Match',
-        description: 'The quoted version of the task the editor read.',
+        description: 'Send the quoted version from the task ETag. Required when updating the title or description.',
         in: 'header',
         schema: new OA\Schema(type: 'string', example: '"1"'),
     )]
@@ -150,6 +151,7 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
     #[OA\Response(response: Response::HTTP_PRECONDITION_FAILED, ref: '#/components/responses/TaskVersionConflict')]
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\Response(response: Response::HTTP_PRECONDITION_REQUIRED, ref: '#/components/responses/TaskVersionRequired')]
     public function update(
         #[CurrentUser]
         User $user,
@@ -159,13 +161,17 @@ final readonly class TaskController
         UpdateTaskHandler $updateTask,
     ): JsonResponse {
         $changes = TaskRequest::forUpdate($request);
-        $task = $updateTask(
-            $user->persistedId(),
-            $workspaceUuid,
-            $taskUuid,
-            $changes,
-            TaskRequest::expectedVersion($request),
-        );
+        $expectedVersion = TaskRequest::expectedVersion($request);
+
+        try {
+            $task = $updateTask($user->persistedId(), $workspaceUuid, $taskUuid, $changes, $expectedVersion);
+        } catch (TaskVersionRequired) {
+            return new JsonResponse([
+                'message' => 'Send the current task ETag in If-Match when updating the title or description.',
+            ], Response::HTTP_PRECONDITION_REQUIRED, [
+                'Cache-Control' => 'no-store',
+            ]);
+        }
 
         if ($task === null) {
             throw new NotFoundHttpException();

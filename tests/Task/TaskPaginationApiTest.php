@@ -70,6 +70,8 @@ final class TaskPaginationApiTest extends ApiTestCase
         for ($version = 2; $version <= 22; ++$version) {
             $this->client->jsonRequest('PATCH', $taskPath, [
                 'title' => 'Draft ' . $version,
+            ], [
+                'HTTP_IF_MATCH' => sprintf('"%d"', $version - 1),
             ]);
             self::assertResponseIsSuccessful();
         }

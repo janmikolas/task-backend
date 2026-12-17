@@ -214,6 +214,11 @@ nelmio_api_doc:
                     content:
                         application/json:
                             schema: { $ref: '#/components/schemas/Error' }
+                TaskVersionRequired:
+                    description: Updating the task title or description requires If-Match with the task ETag.
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
                 WorkspaceMemberNotFound:
                     description: The requested workspace, account, or membership is unavailable for this operation.
                     content:

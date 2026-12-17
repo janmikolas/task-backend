@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Task\Application\CommandHandler;
 
+use App\Task\Application\Exception\TaskVersionRequired;
 use App\Task\Application\Port\TaskWriter;
 use App\Task\Domain\Entity\Task;
 use App\Task\Domain\ValueObject\TaskDescription;
@@ -37,6 +38,10 @@ final readonly class UpdateTaskHandler
 
                 if ($task === null) {
                     return null;
+                }
+
+                if ($expectedVersion === null && (isset($changes['title']) || isset($changes['description']))) {
+                    throw new TaskVersionRequired();
                 }
 
                 $revision = $task->update($changes, $expectedVersion);

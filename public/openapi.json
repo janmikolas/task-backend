@@ -440,7 +440,7 @@
                     {
                         "name": "If-Match",
                         "in": "header",
-                        "description": "The quoted version of the task the editor read.",
+                        "description": "Send the quoted version from the task ETag. Required when updating the title or description.",
                         "schema": {
                             "type": "string",
                             "example": "\"1\""
@@ -505,6 +505,9 @@
                     },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/TaskVersionRequired"
                     }
                 },
                 "security": [
@@ -1402,6 +1405,16 @@
             },
             "TaskVersionConflict": {
                 "description": "The task version no longer matches If-Match.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "TaskVersionRequired": {
+                "description": "Updating the task title or description requires If-Match with the task ETag.",
                 "content": {
                     "application/json": {
                         "schema": {

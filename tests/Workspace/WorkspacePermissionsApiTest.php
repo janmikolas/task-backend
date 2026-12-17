@@ -101,6 +101,10 @@ final class WorkspacePermissionsApiTest extends ApiTestCase
             'done' => true,
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->client->jsonRequest('PATCH', $taskPath, [
+            'title' => 'Viewer task',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->client->request('DELETE', $taskPath);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 

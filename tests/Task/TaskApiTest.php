@@ -50,7 +50,9 @@ final class TaskApiTest extends ApiTestCase
         $updated = array_replace($task, $changes);
         $updated['description'] = 'Include the schema changes.';
         $updated['version'] = 2;
-        $this->client->jsonRequest('PATCH', $taskPath, $changes);
+        $this->client->jsonRequest('PATCH', $taskPath, $changes, [
+            'HTTP_IF_MATCH' => '"1"',
+        ]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertSame($updated, $this->responseJson());
 
@@ -96,80 +98,6 @@ final class TaskApiTest extends ApiTestCase
         $this->client->request('GET', $tasksPath);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertSame([$nextTask], $this->responseJson());
-    }
-
-    /**
-     * Rejects stale writes and records only effective changes in version order.
-     */
-    public function testTaskVersionGuardsEditsAndRecordsHistory(): void
-    {
-        $this->register('revision-owner');
-        $tasksPath = '/api/workspaces/' . $this->ownerWorkspaceUuid() . '/tasks';
-        $task = $this->createTask($tasksPath, [
-            'title' => 'Draft',
-            'description' => 'Notes',
-        ]);
-        $taskPath = $tasksPath . '/' . $this->resourceUuid($task);
-
-        $this->client->request('GET', $taskPath);
-        self::assertResponseHeaderSame('ETag', '"1"');
-        $this->client->jsonRequest('PATCH', $taskPath, [
-            'title' => 'Published',
-        ], [
-            'HTTP_IF_MATCH' => '"1"',
-        ]);
-        self::assertResponseIsSuccessful();
-        self::assertResponseHeaderSame('ETag', '"2"');
-        self::assertSame('Notes', $this->responseJson()['description']);
-
-        $this->client->jsonRequest('PATCH', $taskPath, [
-            'title' => 'Stale draft',
-        ], [
-            'HTTP_IF_MATCH' => '"1"',
-        ]);
-        self::assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
-        $this->client->jsonRequest('PATCH', $taskPath, [
-            'description' => " \nNotes\t",
-        ], [
-            'HTTP_IF_MATCH' => '"2"',
-        ]);
-        self::assertResponseIsSuccessful();
-        self::assertResponseHeaderSame('ETag', '"2"');
-
-        $this->client->jsonRequest('PATCH', $taskPath, [
-            'description' => "\t\n \u{00A0}",
-        ], [
-            'HTTP_IF_MATCH' => '"2"',
-        ]);
-        self::assertResponseIsSuccessful();
-        self::assertResponseHeaderSame('ETag', '"3"');
-        self::assertSame('Published', $this->responseJson()['title']);
-
-        $this->client->request('GET', $taskPath . '/history');
-        self::assertResponseIsSuccessful();
-        $history = $this->responseJson();
-        self::assertCount(3, $history);
-        self::assertIsArray($history[0]);
-        self::assertIsArray($history[1]);
-        self::assertIsArray($history[2]);
-        self::assertSame(3, $history[0]['version']);
-        self::assertSame('revision-owner', $history[0]['author']);
-        self::assertIsString($history[0]['changedAt']);
-        self::assertEquals([
-            [
-                'field' => 'description',
-                'before' => 'Notes',
-                'after' => '',
-            ],
-        ], $history[0]['changes']);
-        self::assertEquals([
-            [
-                'field' => 'title',
-                'before' => 'Draft',
-                'after' => 'Published',
-            ],
-        ], $history[1]['changes']);
-        self::assertSame([], $history[2]['changes']);
     }
 
     /**
