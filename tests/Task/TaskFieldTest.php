@@ -35,6 +35,12 @@ final class TaskFieldTest extends TestCase
         self::assertSame($code . '-', new TaskSeriesPrefix(" {$code} ")->value());
     }
 
+    /** Keeps a configured default prefix as its display name when it consists of separators. */
+    public function testUsesTheConfiguredPrefixWhenItContainsOnlySeparators(): void
+    {
+        self::assertSame('---', TaskSeriesPrefix::defaultName('---'));
+    }
+
     /**
      * Rejects invalid values before they can be used in a write.
      *
@@ -49,17 +55,19 @@ final class TaskFieldTest extends TestCase
     }
 
     /**
-     * Supplies values beyond the allowed lengths and a visually empty title.
+     * Supplies values that violate a field's length or character rules.
      *
      * @return iterable<string, array{class-string<TaskTitle|TaskDescription|TaskSeriesPrefix|TaskSeriesName>, string}>
      */
     public static function invalidFields(): iterable
     {
         yield 'blank title' => [TaskTitle::class, "\u{00a0}"];
+        yield 'title with a null byte' => [TaskTitle::class, "Draft\0 title"];
         yield 'title over limit' => [TaskTitle::class, str_repeat('💡', 201)];
         yield 'description over limit' => [TaskDescription::class, str_repeat('ě', 10001)];
         yield 'description with a null byte' => [TaskDescription::class, "Notes\0"];
         yield 'series code over limit' => [TaskSeriesPrefix::class, 'ABCDEFGHIJKLMNOPQ'];
         yield 'series name over limit' => [TaskSeriesName::class, str_repeat('💡', 81)];
+        yield 'series name with a control character' => [TaskSeriesName::class, "Release\tNotes"];
     }
 }

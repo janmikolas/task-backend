@@ -53,6 +53,12 @@ final class TaskVersionApiTest extends ApiTestCase
         $this->client->jsonRequest('PATCH', $taskPath, [
             'done' => true,
         ], [
+            'HTTP_IF_MATCH' => sprintf('"%d0"', PHP_INT_MAX),
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $this->client->jsonRequest('PATCH', $taskPath, [
+            'done' => true,
+        ], [
             'HTTP_IF_MATCH' => '"2"',
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);

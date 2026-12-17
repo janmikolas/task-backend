@@ -227,6 +227,34 @@ final class WorkspacePermissionsApiTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    /** Keeps membership unchanged when the owner targets an absent account or a protected membership. */
+    public function testRejectsChangesToMissingOrProtectedMemberships(): void
+    {
+        $this->register(self::INVITEE);
+        $this->register(self::OWNER);
+        $membersPath = '/api/workspaces/' . $this->ownerWorkspaceUuid() . '/members';
+
+        $this->client->request('PUT', $membersPath . '/missing-account');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        foreach (['missing-account', self::INVITEE, self::OWNER] as $username) {
+            $memberPath = $membersPath . '/' . $username;
+            $this->client->jsonRequest('PATCH', $memberPath, [
+                'role' => 'editor',
+            ]);
+            self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+            $this->client->request('DELETE', $memberPath);
+            self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        }
+
+        $this->client->request('GET', $membersPath);
+        self::assertResponseIsSuccessful();
+        self::assertSame([[
+            'username' => self::OWNER,
+            'role' => 'owner',
+        ]], $this->responseJson());
+    }
+
     /**
      * Provides invalid member-role requests and the expected response codes.
      *
@@ -237,6 +265,8 @@ final class WorkspacePermissionsApiTest extends ApiTestCase
         yield 'non-JSON role' => ['text/plain', 'editor', Response::HTTP_UNSUPPORTED_MEDIA_TYPE];
         yield 'malformed role JSON' => ['application/json', '{', Response::HTTP_BAD_REQUEST];
         yield 'non-assignable owner role' => ['application/json', '{"role":"owner"}', Response::HTTP_BAD_REQUEST];
+        yield 'non-string role' => ['application/json', '{"role":123}', Response::HTTP_BAD_REQUEST];
+        yield 'unexpected field' => ['application/json', '{"role":"viewer","extra":true}', Response::HTTP_BAD_REQUEST];
     }
 
     /**

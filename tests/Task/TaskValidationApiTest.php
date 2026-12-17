@@ -120,6 +120,10 @@ final class TaskValidationApiTest extends ApiTestCase
             'POST', '/tasks', $json, '{"title":"Draft","seriesUuid":"series"}', $badRequest,
         ];
 
+        yield 'non-text task series UUID' => [
+            'POST', '/tasks', $json, '{"title":"Draft","seriesUuid":42}', $badRequest,
+        ];
+
         yield 'invalid series filter' => ['GET', '/tasks?seriesUuid=series', $json, '', $badRequest];
         yield 'blank task title' => ['POST', '/tasks', $json, '{"title":"   "}', $badRequest];
         yield 'non-breaking space task title' => ['POST', '/tasks', $json, '{"title":"\u00a0"}', $badRequest];
@@ -146,8 +150,11 @@ final class TaskValidationApiTest extends ApiTestCase
         yield 'malformed series JSON' => ['POST', '/task-series', $json, '{', $badRequest];
         yield 'unknown series field' => ['POST', '/task-series', $json, '{"prefix":"OPS","extra":1}', $badRequest];
         yield 'invalid series prefix' => ['POST', '/task-series', $json, '{"prefix":"invalid prefix"}', $badRequest];
+        yield 'non-text series prefix' => ['POST', '/task-series', $json, '{"prefix":42}', $badRequest];
         yield 'long series prefix' => ['POST', '/task-series', $json, '{"prefix":"ABCDEFGHIJKLMNOPQ"}', $badRequest];
         yield 'invalid series name' => ['POST', '/task-series', $json, '{"prefix":"OPS","name":" "}', $badRequest];
+        yield 'non-text name on create' => ['POST', '/task-series', $json, '{"prefix":"OPS","name":42}', $badRequest];
+        yield 'non-text name on rename' => ['PATCH', $seriesPath, $json, '{"name":42}', $badRequest];
 
         $longSeriesName = str_repeat('💡', 81);
 

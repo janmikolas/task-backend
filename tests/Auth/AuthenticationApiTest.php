@@ -118,7 +118,7 @@ final class AuthenticationApiTest extends ApiTestCase
     /**
      * Rejects invalid registration credentials before creating an authenticated session.
      *
-     * @param array{username: string, password: string} $credentials
+     * @param array{username?: string, password?: string|list<string>} $credentials
      */
     #[DataProvider('invalidRegistrationCredentials')]
     public function testRegistrationRejectsInvalidCredentials(array $credentials, string $message): void
@@ -155,9 +155,9 @@ final class AuthenticationApiTest extends ApiTestCase
     }
 
     /**
-     * Supplies an invalid username and passwords that violate the length and content rules.
+     * Supplies missing, malformed, and invalid credentials.
      *
-     * @return iterable<string, array{array{username: string, password: string}, string}>
+     * @return iterable<string, array{array{username?: string, password?: string|list<string>}, string}>
      */
     public static function invalidRegistrationCredentials(): iterable
     {
@@ -169,7 +169,23 @@ final class AuthenticationApiTest extends ApiTestCase
             'Use 3 to 30 letters, digits, dots, underscores or hyphens for the username.',
         ];
 
+        yield 'missing username' => [
+            [
+                'password' => self::PASSWORD,
+            ],
+            'Use 3 to 30 letters, digits, dots, underscores or hyphens for the username.',
+        ];
+
         $message = 'Use a password of 8 to 72 bytes without null characters.';
+
+        yield 'missing password' => [[
+            'username' => self::USERNAME,
+        ], $message];
+
+        yield 'non-string password' => [[
+            'username' => self::USERNAME,
+            'password' => [self::PASSWORD],
+        ], $message];
 
         yield 'short password' => [[
             'username' => self::USERNAME,

@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Task;
 
 use App\Tests\Support\ApiTestCase;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\LimiterInterface;
+use Symfony\Component\RateLimiter\RateLimit;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
  * Checks that task deletion hides the resource and preserves the stored history.
@@ -140,5 +144,22 @@ final class TaskDeletionApiTest extends ApiTestCase
         $this->signIn('another-deleter');
         $this->client->request('DELETE', $remainingTask);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
+
+    /** A rate-limit decision that expires before sending the response still requires a positive retry delay. */
+    public function testExpiredRateLimitDecisionStillReturnsAPositiveRetryDelay(): void
+    {
+        $this->register('rate-limited-owner');
+        $workspacePath = '/api/workspaces/' . $this->ownerWorkspaceUuid();
+        $limiter = self::createStub(LimiterInterface::class);
+        $limiter->method('consume')->willReturn(new RateLimit(0, new DateTimeImmutable('@0'), false, 20));
+        $factory = self::createStub(RateLimiterFactoryInterface::class);
+        $factory->method('create')->willReturn($limiter);
+        self::getContainer()->set('limiter.task_deletion', $factory);
+
+        $this->client->request('DELETE', $workspacePath . '/tasks/00000000-0000-4000-8000-000000000001');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertResponseHeaderSame('Retry-After', '1');
     }
 }

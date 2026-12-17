@@ -11,6 +11,8 @@ use App\Auth\Domain\Persistence\RegistrationTransaction;
 use App\Auth\Domain\Repository\UserRepository;
 use App\Auth\Domain\Security\PasswordHasher;
 use App\Auth\Presentation\Http\Controller\LogoutController;
+use App\Auth\Presentation\Http\EventListener\LoginRateLimitListener;
+use App\Auth\Presentation\Http\EventListener\LogoutResponseListener;
 use App\Auth\Presentation\Http\Response\UserResponse;
 use App\Task\Application\Query\TaskQueries;
 use App\Task\Domain\Repository\TaskRepository;
@@ -20,8 +22,15 @@ use App\Workspace\Application\QueryHandler\ListWorkspacesHandler;
 use App\Workspace\Domain\Repository\WorkspaceRepository;
 use App\Workspace\Presentation\Http\Controller\ListWorkspacesController;
 use Closure;
+use DateTimeImmutable;
 use LogicException;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\RateLimiter\Event\RateLimitExceededEvent;
+use Symfony\Component\RateLimiter\RateLimit;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
 
 /**
  * Checks the authentication and persistence contracts used by the API controllers.
@@ -74,6 +83,33 @@ final class AuthenticationInvariantTest extends TestCase
         $this->expectExceptionMessage('The security firewall must handle logout.');
 
         (new LogoutController())();
+    }
+
+    /** Supplies an empty response for logout so the firewall can skip its redirect. */
+    public function testLogoutEventReceivesAnEmptySuccessResponse(): void
+    {
+        $event = new LogoutEvent(Request::create('/api/auth/logout', 'POST'), null);
+        (new LogoutResponseListener())->onLogout($event);
+
+        $response = $event->getResponse();
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+        self::assertSame('', $response->getContent());
+    }
+
+    /** Keeps Retry-After positive even when the rejected login's wait has already elapsed. */
+    public function testExpiredLoginLimitStillIncludesARetryDelay(): void
+    {
+        $limit = new RateLimit(0, new DateTimeImmutable('@0'), false, 1);
+
+        try {
+            (new LoginRateLimitListener())(new RateLimitExceededEvent($limit));
+        } catch (TooManyRequestsHttpException $exception) {
+            self::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $exception->getStatusCode());
+            self::assertSame([
+                'Retry-After' => 1,
+            ], $exception->getHeaders());
+        }
     }
 
     /**
