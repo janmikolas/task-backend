@@ -36,6 +36,8 @@ Task detail and update responses carry a quoted version in `ETag`. Clients submi
 
 Task lists, task history, and workspace members accept `limit` with either a zero-based `offset` or a one-based `page`. Responses contain a JSON array, with available `prev` and `next` URLs in the `Link` header. The default size is `TASK_PAGE_SIZE=20` and the maximum is `TASK_MAX_PAGE_SIZE=100`. Set these in `.env.local` for a standalone backend.
 
+Registration allows 5 requests per IP every 15 minutes. Task creation and deletion allow 30 and 20 requests per account per minute. Override these defaults in `.env.local` with `AUTH_REGISTRATION_LIMIT`, `TASK_CREATION_LIMIT`, and `TASK_DELETION_LIMIT`.
+
 ## Tests and checks
 
 ```sh

@@ -1,8 +1,3 @@
-parameters:
-    env(AUTH_REGISTRATION_LIMIT): '5'
-    env(TASK_CREATION_LIMIT): '30'
-    env(TASK_DELETION_LIMIT): '20'
-
 framework:
     lock: 'flock'
     rate_limiter:
