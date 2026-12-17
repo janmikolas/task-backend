@@ -89,4 +89,56 @@ final class TaskDeletionApiTest extends ApiTestCase
         self::assertIsString($stored['deleted_at']);
         self::assertSame($history, $connection->fetchAllAssociative($historySql, $parameters));
     }
+
+    /** Limits deletion attempts by account and preserves the task when the limit is exhausted. */
+    public function testDeletionRateLimitIsPerAccount(): void
+    {
+        $this->register('another-deleter');
+        $this->register('task-owner');
+        $workspacePath = '/api/workspaces/' . $this->ownerWorkspaceUuid();
+        $tasksPath = $workspacePath . '/tasks';
+        $this->client->jsonRequest('PUT', $workspacePath . '/members/another-deleter', [
+            'role' => 'editor',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $taskPaths = [];
+
+        for ($number = 1; $number <= 21; $number++) {
+            $this->client->jsonRequest('POST', $tasksPath, [
+                'title' => 'Task ' . $number,
+            ]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $uuid = $this->responseJson()['uuid'];
+            self::assertIsString($uuid);
+            $taskPaths[] = $tasksPath . '/' . $uuid;
+        }
+
+        $remainingTask = array_pop($taskPaths);
+        self::assertIsString($remainingTask);
+
+        foreach ($taskPaths as $taskPath) {
+            $this->client->request('DELETE', $taskPath);
+            self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        }
+
+        $this->client->setServerParameter('REMOTE_ADDR', self::newClientIp());
+        $this->client->request('DELETE', $remainingTask);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertSame([
+            'message' => 'Too Many Requests',
+        ], $this->responseJson());
+        $retryAfter = $this->client->getResponse()->headers->get('Retry-After');
+        self::assertIsString($retryAfter);
+        self::assertTrue(ctype_digit($retryAfter));
+        self::assertGreaterThan(0, (int) $retryAfter);
+        self::assertLessThanOrEqual(61, (int) $retryAfter);
+
+        $this->client->request('GET', $remainingTask);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $this->signIn('another-deleter');
+        $this->client->request('DELETE', $remainingTask);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
 }

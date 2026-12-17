@@ -1,6 +1,7 @@
 parameters:
     env(AUTH_REGISTRATION_LIMIT): '5'
     env(TASK_CREATION_LIMIT): '30'
+    env(TASK_DELETION_LIMIT): '20'
 
 framework:
     lock: 'flock'
@@ -13,6 +14,10 @@ framework:
             policy: 'sliding_window'
             limit: '%env(int:TASK_CREATION_LIMIT)%'
             interval: '1 minute'
+        task_deletion:
+            policy: 'sliding_window'
+            limit: '%env(int:TASK_DELETION_LIMIT)%'
+            interval: '1 minute'
 
 when@test:
     framework:
@@ -21,6 +26,9 @@ when@test:
                 limit: 5
             task_creation:
                 limit: 30
+                storage_service: Symfony\Component\RateLimiter\Storage\InMemoryStorage
+            task_deletion:
+                limit: 20
                 storage_service: Symfony\Component\RateLimiter\Storage\InMemoryStorage
     services:
         Symfony\Component\RateLimiter\Storage\InMemoryStorage: ~

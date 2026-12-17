@@ -82,11 +82,7 @@ final readonly class TaskController
         RateLimiterFactoryInterface $taskCreationLimiter,
     ): JsonResponse {
         $userId = $user->persistedId();
-        $limit = $taskCreationLimiter->create((string) $userId)->consume();
-
-        if (!$limit->isAccepted()) {
-            throw new TooManyRequestsHttpException(max(1, $limit->getRetryAfter()->getTimestamp() - time()));
-        }
+        self::enforceRateLimit($taskCreationLimiter, $userId);
 
         $fields = TaskRequest::forCreation($request);
         $task = $createTask(
@@ -202,17 +198,33 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_NO_CONTENT, description: 'Task deleted.')]
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
+    #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/RateLimitExceeded')]
     public function delete(
         #[CurrentUser]
         User $user,
         string $workspaceUuid,
         string $taskUuid,
         DeleteTaskHandler $deleteTask,
+        #[Autowire(service: 'limiter.task_deletion')]
+        RateLimiterFactoryInterface $taskDeletionLimiter,
     ): Response {
-        if (!$deleteTask($user->persistedId(), $workspaceUuid, $taskUuid)) {
+        $userId = $user->persistedId();
+        self::enforceRateLimit($taskDeletionLimiter, $userId);
+
+        if (!$deleteTask($userId, $workspaceUuid, $taskUuid)) {
             throw new NotFoundHttpException();
         }
 
         return new Response(status: Response::HTTP_NO_CONTENT);
+    }
+
+    /** Checks the account's limit before mutating tasks and sends Retry-After if exhausted. */
+    private static function enforceRateLimit(RateLimiterFactoryInterface $limiter, int $userId): void
+    {
+        $limit = $limiter->create((string) $userId)->consume();
+
+        if (!$limit->isAccepted()) {
+            throw new TooManyRequestsHttpException(max(1, $limit->getRetryAfter()->getTimestamp() - time()));
+        }
     }
 }

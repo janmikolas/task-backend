@@ -431,6 +431,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/TaskNotFound"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimitExceeded"
                     }
                 },
                 "security": [
