@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Domain\ValueObject;
 
 use App\Task\Domain\Exception\InvalidTaskField;
+use App\Task\Domain\Exception\TaskFieldErrorCode;
 
 /**
  * A validated description for a task write.
@@ -27,13 +28,13 @@ final readonly class TaskDescription
     public function __construct(string $value)
     {
         if (str_contains($value, "\0")) {
-            throw new InvalidTaskField('The task description must be text.');
+            throw InvalidTaskField::forCode(TaskFieldErrorCode::DescriptionInvalid);
         }
 
         $description = mb_trim($value, self::TRIM_CHARACTERS, 'UTF-8');
 
         if (mb_strlen($description, 'UTF-8') > self::MAX_LENGTH) {
-            throw new InvalidTaskField(sprintf('Use up to %d characters for the task description.', self::MAX_LENGTH));
+            throw InvalidTaskField::forCode(TaskFieldErrorCode::DescriptionTooLong);
         }
 
         $this->value = $description;

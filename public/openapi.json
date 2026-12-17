@@ -1349,6 +1349,15 @@
                 "type": "object",
                 "additionalProperties": false
             },
+            "TaskFieldErrorCode": {
+                "type": "string",
+                "enum": [
+                    "task_title_invalid",
+                    "task_title_too_long",
+                    "task_description_invalid",
+                    "task_description_too_long"
+                ]
+            },
             "Error": {
                 "required": [
                     "message"
@@ -1359,6 +1368,9 @@
                     },
                     "code": {
                         "type": "integer"
+                    },
+                    "errorCode": {
+                        "$ref": "#/components/schemas/TaskFieldErrorCode"
                     }
                 },
                 "type": "object"

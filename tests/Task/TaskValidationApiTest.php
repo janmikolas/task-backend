@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Task;
 
+use App\Task\Domain\Exception\TaskFieldErrorCode;
 use App\Tests\Support\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,6 +34,70 @@ final class TaskValidationApiTest extends ApiTestCase
         ], content: $body);
 
         self::assertResponseStatusCodeSame($status);
+    }
+
+    /**
+     * Exposes the same code and message when an invalid value is created or edited.
+     *
+     * @param array<string, string|int|null> $fields
+     */
+    #[DataProvider('invalidTextFields')]
+    public function testReportsTheSameTaskFieldErrorOnCreateAndUpdate(array $fields, TaskFieldErrorCode $error): void
+    {
+        $this->register('validation-owner');
+        $tasksPath = '/api/workspaces/' . $this->ownerWorkspaceUuid() . '/tasks';
+        $this->client->jsonRequest('POST', $tasksPath, [
+            'title' => 'Draft',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $taskUuid = $this->responseJson()['uuid'];
+        self::assertIsString($taskUuid);
+
+        $this->client->jsonRequest('POST', $tasksPath, $fields + [
+            'title' => 'Draft',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $creationError = $this->responseJson();
+        self::assertSame($error->value, $creationError['errorCode']);
+        self::assertIsString($creationError['message']);
+
+        $this->client->jsonRequest('PATCH', $tasksPath . '/' . $taskUuid, $fields, [
+            'HTTP_IF_MATCH' => '"1"',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame($creationError, $this->responseJson());
+    }
+
+    /**
+     * Supplies values rejected by request type checks or by the task domain.
+     *
+     * @return iterable<string, array{array<string, string|int|null>, TaskFieldErrorCode}>
+     */
+    public static function invalidTextFields(): iterable
+    {
+        yield 'non-text title' => [[
+            'title' => 1,
+        ], TaskFieldErrorCode::TitleInvalid];
+
+        yield 'blank title' => [[
+            'title' => ' ',
+        ], TaskFieldErrorCode::TitleInvalid];
+
+        yield 'long title' => [[
+            'title' => str_repeat('ě', 201),
+        ], TaskFieldErrorCode::TitleTooLong];
+
+        yield 'null description' => [[
+            'description' => null,
+        ], TaskFieldErrorCode::DescriptionInvalid];
+
+        yield 'description with a null byte' => [[
+            'description' => "Text\0",
+        ], TaskFieldErrorCode::DescriptionInvalid];
+
+        yield 'long description' => [[
+            'description' => str_repeat('ě', 10001),
+        ], TaskFieldErrorCode::DescriptionTooLong];
     }
 
     /**

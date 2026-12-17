@@ -177,12 +177,20 @@ nelmio_api_doc:
                             maxLength: !php/const App\Task\Domain\ValueObject\TaskDescription::MAX_LENGTH
                             description: Leading and trailing whitespace is removed before the length is checked.
                         done: { type: boolean }
+                TaskFieldErrorCode:
+                    type: string
+                    enum:
+                        - !php/enum App\Task\Domain\Exception\TaskFieldErrorCode::TitleInvalid->value
+                        - !php/enum App\Task\Domain\Exception\TaskFieldErrorCode::TitleTooLong->value
+                        - !php/enum App\Task\Domain\Exception\TaskFieldErrorCode::DescriptionInvalid->value
+                        - !php/enum App\Task\Domain\Exception\TaskFieldErrorCode::DescriptionTooLong->value
                 Error:
                     type: object
                     required: [message]
                     properties:
                         message: { type: string }
                         code: { type: integer }
+                        errorCode: { $ref: '#/components/schemas/TaskFieldErrorCode' }
             responses:
                 BadRequest:
                     description: Invalid JSON or request fields.

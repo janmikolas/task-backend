@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Request;
 
 use App\Shared\Presentation\Http\Request\JsonRequest;
+use App\Task\Domain\Exception\InvalidTaskField;
+use App\Task\Domain\Exception\TaskFieldErrorCode;
 use App\Task\Domain\ValueObject\TaskDescription;
 use App\Task\Domain\ValueObject\TaskTitle;
 use Symfony\Component\HttpFoundation\Request;
@@ -136,7 +138,7 @@ final class TaskRequest
     private static function readTitle(mixed $value): TaskTitle
     {
         if (!is_string($value)) {
-            throw new BadRequestHttpException('Enter a non-empty task title.');
+            throw InvalidTaskField::forCode(TaskFieldErrorCode::TitleInvalid);
         }
 
         return new TaskTitle($value);
@@ -148,7 +150,7 @@ final class TaskRequest
     private static function readDescription(mixed $value): TaskDescription
     {
         if (!is_string($value)) {
-            throw new BadRequestHttpException('The task description must be text.');
+            throw InvalidTaskField::forCode(TaskFieldErrorCode::DescriptionInvalid);
         }
 
         return new TaskDescription($value);

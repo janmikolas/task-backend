@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Domain\ValueObject;
 
 use App\Task\Domain\Exception\InvalidTaskField;
+use App\Task\Domain\Exception\TaskFieldErrorCode;
 
 /**
  * A validated title for a task write.
@@ -24,11 +25,11 @@ final readonly class TaskTitle
         $title = mb_trim($value, encoding: 'UTF-8');
 
         if ($title === '' || str_contains($value, "\0")) {
-            throw new InvalidTaskField('Enter a non-empty task title.');
+            throw InvalidTaskField::forCode(TaskFieldErrorCode::TitleInvalid);
         }
 
         if (mb_strlen($title, 'UTF-8') > self::MAX_LENGTH) {
-            throw new InvalidTaskField(sprintf('Use up to %d characters for the task title.', self::MAX_LENGTH));
+            throw InvalidTaskField::forCode(TaskFieldErrorCode::TitleTooLong);
         }
 
         $this->value = $title;
