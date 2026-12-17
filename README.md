@@ -26,7 +26,9 @@ Check [API health](http://localhost:8080/api/health) or open the [live OpenAPI d
 | `src/Auth/`                          | Registration, login, logout, and the current account           |
 | `src/Workspace/`                     | Personal workspaces, member roles, and access checks           |
 | `src/Task/`                          | Task series, task fields, version checks, and revision history |
-| `config/doctrine/` and `migrations/` | Doctrine mappings and PostgreSQL schema changes                |
+| `migrations/`                         | PostgreSQL schema changes                                      |
+
+`Task` and `Workspace` keep their Doctrine XML mappings in each module's `Infrastructure/Doctrine/Mapping/` directory. [Doctrine configuration](config/packages/doctrine.yaml)
 
 Registration creates a user, an owned workspace, and the default task series in one transaction. Login and registration set an HttpOnly JWT cookie. Owners manage members, editors can modify tasks, and viewers can read tasks.
 

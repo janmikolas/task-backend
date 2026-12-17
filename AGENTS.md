@@ -6,7 +6,7 @@ This repository contains the PHP 8.5 Symfony API. It uses Doctrine ORM and Postg
 
 - Follow the existing `Auth`, `Workspace`, and `Task` modules in `src/`. Keep domain, application, infrastructure, and presentation concerns in their existing layers where present.
 - Use four-space indentation, `declare(strict_types=1)`, PSR-4 filenames, and the repository's ECS and PHP_CodeSniffer conventions.
-- Place ORM mappings in `config/doctrine/` and migrations in `migrations/`. Use explicit SQL migrations for workspace and task tables so their composite foreign keys, expression indexes, and partial indexes are preserved.
+- Keep `Task` and `Workspace` XML mappings in each module's `Infrastructure/Doctrine/Mapping/` directory and register the directories in `config/packages/doctrine.yaml`. Keep migrations in `migrations/`. Use explicit SQL migrations for workspace and task tables so their composite foreign keys, expression indexes, and partial indexes are preserved.
 
 ## Checks
 

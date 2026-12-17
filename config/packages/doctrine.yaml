@@ -23,11 +23,11 @@ doctrine:
                 is_bundle: false
             Workspace:
                 type: xml
-                dir: '%kernel.project_dir%/config/doctrine/Workspace'
+                dir: '%kernel.project_dir%/src/Workspace/Infrastructure/Doctrine/Mapping'
                 prefix: 'App\Workspace\Domain\Entity'
                 is_bundle: false
             Task:
                 type: xml
-                dir: '%kernel.project_dir%/config/doctrine/Task'
+                dir: '%kernel.project_dir%/src/Task/Infrastructure/Doctrine/Mapping'
                 prefix: 'App\Task\Domain\Entity'
                 is_bundle: false
