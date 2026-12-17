@@ -169,11 +169,10 @@ final readonly class TaskController
         Request $request,
         UpdateTaskHandler $updateTask,
     ): JsonResponse {
-        $changes = TaskRequest::forUpdate($request);
-        $expectedVersion = TaskRequest::expectedVersion($request);
+        $command = TaskRequest::forUpdate($request, $user->persistedId(), $workspaceUuid, $taskUuid);
 
         try {
-            $task = $updateTask($user->persistedId(), $workspaceUuid, $taskUuid, $changes, $expectedVersion);
+            $task = $updateTask($command);
         } catch (TaskVersionRequired) {
             return new JsonResponse([
                 'message' => 'Send the current task ETag in If-Match when updating the title or description.',

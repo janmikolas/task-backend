@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Task\Presentation\Http\Request;
 
 use App\Shared\Presentation\Http\Request\JsonRequest;
+use App\Task\Application\Command\UpdateTaskCommand;
 use App\Task\Domain\Exception\InvalidTaskField;
 use App\Task\Domain\Exception\TaskFieldErrorCode;
 use App\Task\Domain\ValueObject\TaskDescription;
@@ -70,12 +71,14 @@ final class TaskRequest
     }
 
     /**
-     * Reads the supplied subset of editable fields.
-     *
-     * @return array{title?: TaskTitle, description?: TaskDescription, done?: bool}
+     * Maps the editable fields and the expected version to the application command.
      */
-    public static function forUpdate(Request $request): array
-    {
+    public static function forUpdate(
+        Request $request,
+        int $userId,
+        string $workspaceUuid,
+        string $taskUuid,
+    ): UpdateTaskCommand {
         $fields = JsonRequest::read($request, self::JSON_REQUIRED);
         $unknownFields = array_diff_key($fields, [
             'title' => true,
@@ -87,15 +90,9 @@ final class TaskRequest
             throw new BadRequestHttpException('Supply one or more editable task fields.');
         }
 
-        $changes = [];
-
-        if (array_key_exists('title', $fields)) {
-            $changes['title'] = self::readTitle($fields['title']);
-        }
-
-        if (array_key_exists('description', $fields)) {
-            $changes['description'] = self::readDescription($fields['description']);
-        }
+        $title = array_key_exists('title', $fields) ? self::readTitle($fields['title']) : null;
+        $description = array_key_exists('description', $fields) ? self::readDescription($fields['description']) : null;
+        $done = null;
 
         if (array_key_exists('done', $fields)) {
             $done = $fields['done'];
@@ -103,17 +100,23 @@ final class TaskRequest
             if (!is_bool($done)) {
                 throw new BadRequestHttpException('Completion must be a boolean value.');
             }
-
-            $changes['done'] = $done;
         }
 
-        return $changes;
+        return new UpdateTaskCommand(
+            userId: $userId,
+            workspaceUuid: $workspaceUuid,
+            taskUuid: $taskUuid,
+            title: $title,
+            description: $description,
+            done: $done,
+            expectedVersion: self::expectedVersion($request),
+        );
     }
 
     /**
      * Reads the task version from the optional strong entity tag.
      */
-    public static function expectedVersion(Request $request): ?int
+    private static function expectedVersion(Request $request): ?int
     {
         $tag = $request->headers->get('If-Match');
 
