@@ -76,6 +76,53 @@ final class TaskVersionApiTest extends ApiTestCase
         ]), $this->responseJson());
     }
 
+    /** Accepts a replay of an applied update without writing another revision. */
+    public function testAcceptsAnAlreadyAppliedUpdateWithAnOlderETag(): void
+    {
+        [$taskPath, $task] = $this->createDraft('replay-owner');
+        $changes = [
+            'title' => 'Published',
+            'description' => " New notes\n",
+            'done' => true,
+        ];
+        $updated = array_replace($task, $changes, [
+            'description' => 'New notes',
+            'version' => 2,
+        ]);
+
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->client->jsonRequest('PATCH', $taskPath, $changes, [
+                'HTTP_IF_MATCH' => '"1"',
+            ]);
+            self::assertResponseStatusCodeSame(Response::HTTP_OK);
+            self::assertResponseHeaderSame('ETag', '"2"');
+            self::assertSame($updated, $this->responseJson());
+        }
+
+        $this->client->jsonRequest('PATCH', $taskPath, array_replace($changes, [
+            'done' => false,
+        ]), [
+            'HTTP_IF_MATCH' => '"1"',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
+
+        $this->client->jsonRequest('PATCH', $taskPath, $changes, [
+            'HTTP_IF_MATCH' => '"3"',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
+
+        $this->client->jsonRequest('PATCH', $taskPath, $changes);
+        self::assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_REQUIRED);
+
+        $this->client->request('GET', $taskPath);
+        self::assertResponseHeaderSame('ETag', '"2"');
+        self::assertSame($updated, $this->responseJson());
+
+        $this->client->request('GET', $taskPath . '/history');
+        self::assertResponseIsSuccessful();
+        self::assertSame([2, 1], array_column($this->responseJson(), 'version'));
+    }
+
     /**
      * Rejects stale writes and records only effective changes in version order.
      */

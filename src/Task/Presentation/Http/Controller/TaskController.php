@@ -151,7 +151,7 @@ final readonly class TaskController
     )]
     #[OA\Response(
         response: Response::HTTP_OK,
-        description: 'Task updated.',
+        description: 'Task after the update. An older version is accepted if all supplied values already match.',
         headers: [new OA\Header(header: 'ETag', ref: '#/components/headers/TaskVersion')],
         content: new OA\JsonContent(ref: '#/components/schemas/Task'),
     )]

@@ -489,7 +489,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Task updated.",
+                        "description": "Task after the update. An older version is accepted if all supplied values already match.",
                         "headers": {
                             "ETag": {
                                 "$ref": "#/components/headers/TaskVersion"

@@ -59,7 +59,7 @@ final class Task
     }
 
     /**
-     * Applies changes to the expected version and returns the fields changed by the operation.
+     * Applies changes to the expected version or accepts values that already match the current task.
      *
      * @param array{title?: TaskTitle, description?: TaskDescription, done?: bool} $changes
      *
@@ -71,42 +71,47 @@ final class Task
             throw new LogicException('A deleted task cannot be updated.');
         }
 
+        $title = $changes['title']->value ?? $this->title;
+        $description = $changes['description']->value ?? $this->description;
+        $done = $changes['done'] ?? $this->done;
+        $revision = [];
+
+        if ($this->title !== $title) {
+            $revision[] = [
+                'field' => 'title',
+                'before' => $this->title,
+                'after' => $title,
+            ];
+        }
+
+        if ($this->description !== $description) {
+            $revision[] = [
+                'field' => 'description',
+                'before' => $this->description,
+                'after' => $description,
+            ];
+        }
+
+        if ($this->done !== $done) {
+            $revision[] = [
+                'field' => 'done',
+                'before' => $this->done,
+                'after' => $done,
+            ];
+        }
+
+        if ($revision === [] && ($expectedVersion ?? $this->version) <= $this->version) {
+            return [];
+        }
+
         if ($expectedVersion !== null && $expectedVersion !== $this->version) {
             throw new TaskVersionConflict();
         }
 
-        $revision = [];
-
-        if (isset($changes['title']) && $this->title !== $changes['title']->value) {
-            $revision[] = [
-                'field' => 'title',
-                'before' => $this->title,
-                'after' => $changes['title']->value,
-            ];
-            $this->title = $changes['title']->value;
-        }
-
-        if (isset($changes['description']) && $this->description !== $changes['description']->value) {
-            $revision[] = [
-                'field' => 'description',
-                'before' => $this->description,
-                'after' => $changes['description']->value,
-            ];
-            $this->description = $changes['description']->value;
-        }
-
-        if (isset($changes['done']) && $this->done !== $changes['done']) {
-            $revision[] = [
-                'field' => 'done',
-                'before' => $this->done,
-                'after' => $changes['done'],
-            ];
-            $this->done = $changes['done'];
-        }
-
-        if ($revision !== []) {
-            ++$this->version;
-        }
+        $this->title = $title;
+        $this->description = $description;
+        $this->done = $done;
+        ++$this->version;
 
         return $revision;
     }
