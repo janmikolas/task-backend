@@ -7,6 +7,8 @@ namespace App\Task\Domain\ValueObject;
 use App\Task\Domain\Exception\InvalidTaskField;
 use App\Task\Domain\Exception\TaskFieldErrorCode;
 
+use function str_contains;
+
 /**
  * A validated title for a task write.
  */

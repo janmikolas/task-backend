@@ -56,7 +56,10 @@ final readonly class DoctrineTaskHistory implements TaskHistoryReader
         )->setParameters($parameters)->setFirstResult($offset)->setMaxResults($limit)->getResult();
 
         if ($revisions !== []) {
-            return array_map(self::toHistoryItem(...), $revisions);
+            return array_map(
+                static fn (TaskRevision $revision): TaskHistoryItem => self::toHistoryItem($revision),
+                $revisions,
+            );
         }
 
         $accessible = $this->entityManager->createQuery(self::ACCESSIBLE_TASK)

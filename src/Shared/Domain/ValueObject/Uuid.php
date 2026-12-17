@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Domain\ValueObject;
 
+use function substr;
+
 /**
  * Generates identifiers for records created in application code.
  */

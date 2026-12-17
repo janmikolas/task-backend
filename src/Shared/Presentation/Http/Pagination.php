@@ -9,6 +9,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+use function implode;
+use function max;
+use function min;
+
 /** Applies the configured bounds and navigation links to collection endpoints. */
 final readonly class Pagination
 {

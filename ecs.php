@@ -94,7 +94,6 @@ return ECSConfig::configure()
         StrictComparisonFixer::class,
         StrictParamFixer::class,
         NoUnusedImportsFixer::class,
-        OrderedImportsFixer::class,
         SingleLineAfterImportsFixer::class,
         OrderedClassElementsFixer::class,
 
@@ -124,6 +123,9 @@ return ECSConfig::configure()
     ->withConfiguredRule(MethodArgumentSpaceFixer::class, [
         // Keep method calls with multiline arguments fully multiline.
         'on_multiline' => 'ensure_fully_multiline',
+    ])
+    ->withConfiguredRule(OrderedImportsFixer::class, [
+        'imports_order' => ['class', 'function', 'const'],
     ])
     ->withConfiguredRule(ArraySyntaxFixer::class, [
         'syntax' => 'short',

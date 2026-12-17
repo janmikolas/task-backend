@@ -14,6 +14,8 @@ use App\Workspace\Application\Command\CreatePersonalWorkspaceCommand;
 use App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler;
 use SensitiveParameter;
 
+use function str_contains;
+
 /**
  * Registers an account with its personal workspace.
  */

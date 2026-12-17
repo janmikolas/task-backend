@@ -27,6 +27,8 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
+use function max;
+
 /**
  * Exposes tasks within the current account's workspace.
  */

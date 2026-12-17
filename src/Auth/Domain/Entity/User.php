@@ -7,6 +7,8 @@ namespace App\Auth\Domain\Entity;
 use App\Auth\Domain\Exception\InvalidRegistration;
 use LogicException;
 
+use function preg_match;
+
 /**
  * A user account that owns private data.
  */

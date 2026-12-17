@@ -15,6 +15,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Requirement\Requirement;
 
+use function preg_match;
+use function trim;
+
 /**
  * Validates task request bodies at the HTTP boundary.
  */

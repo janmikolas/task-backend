@@ -6,6 +6,9 @@ namespace App\Task\Domain;
 
 use App\Task\Domain\Exception\InvalidTaskField;
 
+use function preg_match;
+use function trim;
+
 /**
  * Represents the prefix selected when adding a task series.
  */

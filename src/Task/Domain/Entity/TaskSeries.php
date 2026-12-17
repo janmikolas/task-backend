@@ -10,6 +10,8 @@ use App\Task\Domain\ValueObject\TaskSeriesName;
 use InvalidArgumentException;
 use UnexpectedValueException;
 
+use function trim;
+
 /**
  * A workspace's independently numbered task series.
  */

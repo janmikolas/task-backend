@@ -8,6 +8,8 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\RateLimiter\Event\RateLimitExceededEvent;
 
+use function max;
+
 /**
  * Reports login throttling through the API's standard HTTP error response.
  */

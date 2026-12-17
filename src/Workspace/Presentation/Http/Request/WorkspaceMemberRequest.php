@@ -11,6 +11,8 @@ use App\Workspace\Domain\WorkspaceMemberRole;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+use function preg_match;
+
 /**
  * Maps membership requests to application input.
  */

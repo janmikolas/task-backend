@@ -13,6 +13,14 @@ use DomainException;
  */
 final class InvalidTaskField extends DomainException
 {
+    private const array DEFAULT_MESSAGES = [
+        TaskFieldErrorCode::TitleInvalid->value => 'Enter a non-empty task title.',
+        TaskFieldErrorCode::TitleTooLong->value => 'Use up to ' . TaskTitle::MAX_LENGTH . ' characters for the task title.',
+        TaskFieldErrorCode::DescriptionInvalid->value => 'Enter a valid task description.',
+        TaskFieldErrorCode::DescriptionTooLong->value => 'Use up to ' . TaskDescription::MAX_LENGTH
+            . ' characters for the task description.',
+    ];
+
     /** Keeps the public validation code alongside the fallback message, when available. */
     public function __construct(string $message, public readonly ?TaskFieldErrorCode $errorCode = null)
     {
@@ -22,19 +30,6 @@ final class InvalidTaskField extends DomainException
     /** Creates a validation error with a stable code and its default message. */
     public static function forCode(TaskFieldErrorCode $errorCode): self
     {
-        $message = match ($errorCode) {
-            TaskFieldErrorCode::TitleInvalid => 'Enter a non-empty task title.',
-            TaskFieldErrorCode::TitleTooLong => sprintf(
-                'Use up to %d characters for the task title.',
-                TaskTitle::MAX_LENGTH,
-            ),
-            TaskFieldErrorCode::DescriptionInvalid => 'Enter a valid task description.',
-            TaskFieldErrorCode::DescriptionTooLong => sprintf(
-                'Use up to %d characters for the task description.',
-                TaskDescription::MAX_LENGTH,
-            ),
-        };
-
-        return new self($message, $errorCode);
+        return new self(self::DEFAULT_MESSAGES[$errorCode->value], $errorCode);
     }
 }

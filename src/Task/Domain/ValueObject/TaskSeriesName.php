@@ -6,6 +6,8 @@ namespace App\Task\Domain\ValueObject;
 
 use App\Task\Domain\Exception\InvalidTaskField;
 
+use function preg_match;
+
 /**
  * A validated display name for a task series write.
  */
