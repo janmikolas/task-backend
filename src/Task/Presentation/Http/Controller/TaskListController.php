@@ -7,7 +7,8 @@ namespace App\Task\Presentation\Http\Controller;
 use App\Auth\Domain\Entity\User;
 use App\Shared\Presentation\Http\Attribute\CurrentAccount;
 use App\Shared\Presentation\Http\Pagination;
-use App\Task\Application\Query\TaskQueries;
+use App\Task\Application\QueryHandler\ListTaskHistoryHandler;
+use App\Task\Application\QueryHandler\ListTasksHandler;
 use App\Task\Presentation\Http\Request\TaskRequest;
 use App\Task\Presentation\Http\Response\TaskResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
@@ -32,8 +33,8 @@ use Symfony\Component\Routing\Attribute\Route;
 )]
 final readonly class TaskListController
 {
-    /** Receives the task queries and the shared HTTP pagination settings. */
-    public function __construct(private TaskQueries $tasks, private Pagination $pagination)
+    /** Receives the shared HTTP pagination settings. */
+    public function __construct(private Pagination $pagination)
     {
     }
 
@@ -64,10 +65,11 @@ final readonly class TaskListController
         User $user,
         string $workspaceUuid,
         Request $request,
+        ListTasksHandler $listTasks,
     ): JsonResponse {
         [$offset, $limit] = $this->pagination->parameters($request);
         $series = TaskRequest::seriesFilter($request);
-        $tasks = $this->tasks->list($user->persistedId(), $workspaceUuid, $offset, $limit, $series);
+        $tasks = $listTasks($user->persistedId(), $workspaceUuid, $offset, $limit, $series);
 
         if ($tasks === null) {
             throw new NotFoundHttpException();
@@ -105,9 +107,10 @@ final readonly class TaskListController
         string $workspaceUuid,
         string $taskUuid,
         Request $request,
+        ListTaskHistoryHandler $listHistory,
     ): JsonResponse {
         [$offset, $limit] = $this->pagination->parameters($request);
-        $history = $this->tasks->history($user->persistedId(), $workspaceUuid, $taskUuid, $offset, $limit);
+        $history = $listHistory($user->persistedId(), $workspaceUuid, $taskUuid, $offset, $limit);
 
         if ($history === null) {
             throw new NotFoundHttpException();

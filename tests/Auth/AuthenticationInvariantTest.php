@@ -16,7 +16,7 @@ use App\Auth\Presentation\Http\Response\UserResponse;
 use App\Shared\Application\Port\Transaction;
 use App\Task\Application\CommandHandler\CreateDefaultTaskSeriesWithinTransactionHandler;
 use App\Task\Application\Port\TaskSeriesWriter;
-use App\Task\Application\Query\TaskQueries;
+use App\Task\Application\QueryHandler\GetTaskHandler;
 use App\Task\Domain\Repository\TaskRepository;
 use App\Task\Presentation\Http\Controller\TaskController;
 use App\Workspace\Application\CommandHandler\CreatePersonalWorkspaceHandler;
@@ -126,7 +126,7 @@ final class AuthenticationInvariantTest extends TestCase
     {
         $tasks = $this->createMock(TaskRepository::class);
         $tasks->expects(self::never())->method('findForMember');
-        $controller = new TaskController(new TaskQueries($tasks));
+        $controller = new TaskController();
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('A persisted account must have an identifier.');
@@ -135,6 +135,7 @@ final class AuthenticationInvariantTest extends TestCase
             new User('new-account'),
             '00000000-0000-4000-8000-000000000001',
             '00000000-0000-4000-8000-000000000002',
+            new GetTaskHandler($tasks),
         );
     }
 

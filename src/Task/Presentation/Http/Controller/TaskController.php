@@ -11,7 +11,7 @@ use App\Task\Application\CommandHandler\CreateTaskHandler;
 use App\Task\Application\CommandHandler\DeleteTaskHandler;
 use App\Task\Application\CommandHandler\UpdateTaskHandler;
 use App\Task\Application\Exception\TaskVersionRequired;
-use App\Task\Application\Query\TaskQueries;
+use App\Task\Application\QueryHandler\GetTaskHandler;
 use App\Task\Presentation\Http\Request\TaskRequest;
 use App\Task\Presentation\Http\Response\TaskResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
@@ -42,14 +42,6 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 )]
 final readonly class TaskController
 {
-    /**
-     * Receives the use case for reading an individual task.
-     */
-    public function __construct(
-        private TaskQueries $tasks,
-    ) {
-    }
-
     /**
      * Creates a task with the next key from its selected or default series.
      */
@@ -120,8 +112,9 @@ final readonly class TaskController
         User $user,
         string $workspaceUuid,
         string $taskUuid,
+        GetTaskHandler $getTask,
     ): JsonResponse {
-        $task = $this->tasks->get($user->persistedId(), $workspaceUuid, $taskUuid);
+        $task = $getTask($user->persistedId(), $workspaceUuid, $taskUuid);
 
         if ($task === null) {
             throw new NotFoundHttpException();
