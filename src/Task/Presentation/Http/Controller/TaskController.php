@@ -14,11 +14,14 @@ use App\Task\Presentation\Http\Request\TaskRequest;
 use App\Task\Presentation\Http\Response\TaskResponse;
 use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -67,6 +70,7 @@ final readonly class TaskController
     #[OA\Response(response: Response::HTTP_UNAUTHORIZED, ref: '#/components/responses/Unauthorized')]
     #[OA\Response(response: Response::HTTP_NOT_FOUND, ref: '#/components/responses/TaskNotFound')]
     #[OA\Response(response: Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/RateLimitExceeded')]
     public function create(
         #[CurrentUser]
         User $user,
@@ -74,10 +78,19 @@ final readonly class TaskController
         Request $request,
         UrlGeneratorInterface $urls,
         CreateTaskHandler $createTask,
+        #[Autowire(service: 'limiter.task_creation')]
+        RateLimiterFactoryInterface $taskCreationLimiter,
     ): JsonResponse {
+        $userId = $user->persistedId();
+        $limit = $taskCreationLimiter->create((string) $userId)->consume();
+
+        if (!$limit->isAccepted()) {
+            throw new TooManyRequestsHttpException(max(1, $limit->getRetryAfter()->getTimestamp() - time()));
+        }
+
         $fields = TaskRequest::forCreation($request);
         $task = $createTask(
-            $user->persistedId(),
+            $userId,
             $workspaceUuid,
             $fields['title'],
             $fields['description'],

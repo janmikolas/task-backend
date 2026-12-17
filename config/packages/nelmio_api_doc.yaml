@@ -194,8 +194,8 @@ nelmio_api_doc:
                     content:
                         application/json:
                             schema: { $ref: '#/components/schemas/Error' }
-                AuthRateLimitExceeded:
-                    description: Too many authentication attempts from this client.
+                RateLimitExceeded:
+                    description: The request rate limit was exceeded.
                     headers:
                         Retry-After:
                             description: Seconds to wait before retrying.

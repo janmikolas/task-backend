@@ -41,7 +41,7 @@
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
                     "429": {
-                        "$ref": "#/components/responses/AuthRateLimitExceeded"
+                        "$ref": "#/components/responses/RateLimitExceeded"
                     }
                 }
             }
@@ -162,7 +162,7 @@
                         }
                     },
                     "429": {
-                        "$ref": "#/components/responses/AuthRateLimitExceeded"
+                        "$ref": "#/components/responses/RateLimitExceeded"
                     }
                 }
             }
@@ -328,6 +328,9 @@
                     },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimitExceeded"
                     }
                 },
                 "security": [
@@ -1379,8 +1382,8 @@
                     }
                 }
             },
-            "AuthRateLimitExceeded": {
-                "description": "Too many authentication attempts from this client.",
+            "RateLimitExceeded": {
+                "description": "The request rate limit was exceeded.",
                 "headers": {
                     "Retry-After": {
                         "description": "Seconds to wait before retrying.",

@@ -1,5 +1,6 @@
 parameters:
     env(AUTH_REGISTRATION_LIMIT): '5'
+    env(TASK_CREATION_LIMIT): '30'
 
 framework:
     lock: 'flock'
@@ -8,9 +9,18 @@ framework:
             policy: 'sliding_window'
             limit: '%env(int:AUTH_REGISTRATION_LIMIT)%'
             interval: '15 minutes'
+        task_creation:
+            policy: 'sliding_window'
+            limit: '%env(int:TASK_CREATION_LIMIT)%'
+            interval: '1 minute'
 
 when@test:
     framework:
         rate_limiter:
             auth_registration:
                 limit: 5
+            task_creation:
+                limit: 30
+                storage_service: Symfony\Component\RateLimiter\Storage\InMemoryStorage
+    services:
+        Symfony\Component\RateLimiter\Storage\InMemoryStorage: ~

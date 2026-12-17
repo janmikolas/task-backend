@@ -49,7 +49,7 @@ final class RegisterController
         description: 'Invalid registration credentials.',
         content: new OA\JsonContent(ref: '#/components/schemas/Error'),
     )]
-    #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/AuthRateLimitExceeded')]
+    #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/RateLimitExceeded')]
     public function __invoke(
         Request $request,
         RegisterUserHandler $registerUser,
