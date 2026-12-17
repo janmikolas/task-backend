@@ -28,8 +28,9 @@ final class TaskFieldTest extends TestCase
         $code = 'ABCDEFGHIJKLMNOP';
 
         self::assertSame($title, new TaskTitle(" {$title} ")->value);
-        self::assertSame($description, new TaskDescription($description)->value);
-        self::assertSame('', new TaskDescription('')->value);
+        self::assertSame($description, new TaskDescription("\u{FEFF}\n{$description}\u{00A0}\t")->value);
+        self::assertSame('', new TaskDescription("\r\n\u{2003} ")->value);
+        self::assertSame("\u{0085}Note\u{0085}", new TaskDescription(" \u{0085}Note\u{0085} ")->value);
         self::assertSame($name, new TaskSeriesName(" {$name} ")->value);
         self::assertSame($code . '-', new TaskSeriesPrefix(" {$code} ")->value());
     }
@@ -57,6 +58,7 @@ final class TaskFieldTest extends TestCase
         yield 'blank title' => [TaskTitle::class, "\u{00a0}"];
         yield 'title over limit' => [TaskTitle::class, str_repeat('💡', 201)];
         yield 'description over limit' => [TaskDescription::class, str_repeat('ě', 10001)];
+        yield 'description with a null byte' => [TaskDescription::class, "Notes\0"];
         yield 'series code over limit' => [TaskSeriesPrefix::class, 'ABCDEFGHIJKLMNOPQ'];
         yield 'series name over limit' => [TaskSeriesName::class, str_repeat('💡', 81)];
     }

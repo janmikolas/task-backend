@@ -1175,6 +1175,7 @@
                         "minLength": 1
                     },
                     "description": {
+                        "description": "Leading and trailing whitespace is removed before the length is checked.",
                         "type": "string",
                         "default": "",
                         "maxLength": 10000
@@ -1265,6 +1266,7 @@
                         "minLength": 1
                     },
                     "description": {
+                        "description": "Leading and trailing whitespace is removed before the length is checked.",
                         "type": "string",
                         "maxLength": 10000
                     },

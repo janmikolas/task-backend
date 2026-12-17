@@ -26,7 +26,7 @@ final class TaskApiTest extends ApiTestCase
 
         $task = $this->createTask($tasksPath, [
             'title' => 'Draft release notes',
-            'description' => 'Include the API changes.',
+            'description' => "\t\nInclude the API changes.\n\n  Add examples. \r\n",
         ]);
         $taskUuid = $this->resourceUuid($task);
         $taskPath = $tasksPath . '/' . $taskUuid;
@@ -34,7 +34,7 @@ final class TaskApiTest extends ApiTestCase
             'uuid' => $taskUuid,
             'key' => 'TASK-1',
             'title' => 'Draft release notes',
-            'description' => 'Include the API changes.',
+            'description' => "Include the API changes.\n\n  Add examples.",
             'done' => false,
             'version' => 1,
         ], $task);
@@ -45,11 +45,11 @@ final class TaskApiTest extends ApiTestCase
 
         $changes = [
             'title' => 'Publish release notes',
-            'description' => 'Include the schema changes.',
+            'description' => " \nInclude the schema changes.\n\t",
         ];
-        $updated = array_replace($task, $changes, [
-            'version' => 2,
-        ]);
+        $updated = array_replace($task, $changes);
+        $updated['description'] = 'Include the schema changes.';
+        $updated['version'] = 2;
         $this->client->jsonRequest('PATCH', $taskPath, $changes);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertSame($updated, $this->responseJson());
@@ -129,7 +129,7 @@ final class TaskApiTest extends ApiTestCase
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
         $this->client->jsonRequest('PATCH', $taskPath, [
-            'title' => 'Published',
+            'description' => " \nNotes\t",
         ], [
             'HTTP_IF_MATCH' => '"2"',
         ]);
@@ -137,7 +137,7 @@ final class TaskApiTest extends ApiTestCase
         self::assertResponseHeaderSame('ETag', '"2"');
 
         $this->client->jsonRequest('PATCH', $taskPath, [
-            'description' => '',
+            'description' => "\t\n \u{00A0}",
         ], [
             'HTTP_IF_MATCH' => '"2"',
         ]);

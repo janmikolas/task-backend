@@ -103,6 +103,7 @@ nelmio_api_doc:
                         description:
                             type: string
                             maxLength: !php/const App\Task\Domain\ValueObject\TaskDescription::MAX_LENGTH
+                            description: Leading and trailing whitespace is removed before the length is checked.
                             default: ''
                         seriesUuid:
                             type: string
@@ -155,6 +156,7 @@ nelmio_api_doc:
                         description:
                             type: string
                             maxLength: !php/const App\Task\Domain\ValueObject\TaskDescription::MAX_LENGTH
+                            description: Leading and trailing whitespace is removed before the length is checked.
                         done: { type: boolean }
                 Error:
                     type: object
