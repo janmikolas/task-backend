@@ -39,6 +39,9 @@
                     },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/AuthRateLimitExceeded"
                     }
                 }
             }
@@ -157,6 +160,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/AuthRateLimitExceeded"
                     }
                 }
             }
@@ -1365,6 +1371,25 @@
             },
             "Unauthorized": {
                 "description": "Credentials or authentication cookie are missing or invalid.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "AuthRateLimitExceeded": {
+                "description": "Too many authentication attempts from this client.",
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds to wait before retrying.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    }
+                },
                 "content": {
                     "application/json": {
                         "schema": {

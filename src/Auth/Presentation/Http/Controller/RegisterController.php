@@ -15,6 +15,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -22,6 +23,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * Exposes account registration over HTTP.
  */
 #[Route('/api/auth/register', name: 'api_auth_register', methods: [Request::METHOD_POST], format: 'json')]
+#[RateLimit('auth_registration')]
 final class RegisterController
 {
     /**
@@ -47,6 +49,7 @@ final class RegisterController
         description: 'Invalid registration credentials.',
         content: new OA\JsonContent(ref: '#/components/schemas/Error'),
     )]
+    #[OA\Response(response: Response::HTTP_TOO_MANY_REQUESTS, ref: '#/components/responses/AuthRateLimitExceeded')]
     public function __invoke(
         Request $request,
         RegisterUserHandler $registerUser,

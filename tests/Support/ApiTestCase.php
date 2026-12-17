@@ -41,6 +41,7 @@ abstract class ApiTestCase extends WebTestCase
 
         $this->client = self::createClient();
         $this->client->disableReboot();
+        $this->client->setServerParameter('REMOTE_ADDR', self::newClientIp());
 
         $migrations = self::getContainer()->get('doctrine.migrations.dependency_factory');
         self::assertInstanceOf(DependencyFactory::class, $migrations);
@@ -156,5 +157,11 @@ abstract class ApiTestCase extends WebTestCase
         self::assertIsArray($response);
 
         return $response;
+    }
+
+    /** Returns an address in a fresh test network to isolate rate limiter counters. */
+    protected static function newClientIp(): string
+    {
+        return sprintf('2001:db8:%s:%s::1', bin2hex(random_bytes(2)), bin2hex(random_bytes(2)));
     }
 }

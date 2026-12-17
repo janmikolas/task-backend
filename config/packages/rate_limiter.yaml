@@ -1,0 +1,16 @@
+parameters:
+    env(AUTH_REGISTRATION_LIMIT): '5'
+
+framework:
+    lock: 'flock'
+    rate_limiter:
+        auth_registration:
+            policy: 'sliding_window'
+            limit: '%env(int:AUTH_REGISTRATION_LIMIT)%'
+            interval: '15 minutes'
+
+when@test:
+    framework:
+        rate_limiter:
+            auth_registration:
+                limit: 5

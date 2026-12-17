@@ -194,6 +194,15 @@ nelmio_api_doc:
                     content:
                         application/json:
                             schema: { $ref: '#/components/schemas/Error' }
+                AuthRateLimitExceeded:
+                    description: Too many authentication attempts from this client.
+                    headers:
+                        Retry-After:
+                            description: Seconds to wait before retrying.
+                            schema: { type: integer, minimum: 0 }
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/Error' }
                 UnsupportedMediaType:
                     description: The request must contain JSON.
                     content:
